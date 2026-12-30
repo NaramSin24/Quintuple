@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="icono.png?v=2">
 <link rel="icon" href="icono.png?v=2">
 <title>Quíntuple Plus</title>
-<meta name="claude:search" content="Pronósticos de Quíntuple Plus para la Zarzuela: probabilidad de cada caballo de ganar y colocarse, combinación recomendada según presupuesto y prueba del modelo contra los dividendos del público. Los datos se quedan en el móvil.">
+<meta name="claude:search" content="Pronósticos de Quíntuple Plus para los hipódromos españoles: probabilidad de cada caballo de ganar y colocarse, combinación recomendada según presupuesto y prueba del modelo contra los dividendos del público. Los datos se quedan en el móvil.">
 <style>
 [hidden]{display:none!important}
 :root{--bg:#eef2ec;--card:#fff;--ink:#16291f;--mu:#566b5f;--ac:#0f6b45;--ln:#c9d6cd;--acink:#fff;--neg:#b4532a;--sua:#dfeae2}
@@ -161,7 +161,7 @@ function pronostico(){const J=jornada();
  if(J.every(r=>r.q===undefined))J.forEach((r,i)=>r.q=i<5);
  const prs=J.map(r=>Modelo.pronosticar(mod,Modelo.normal(r)));
  const esta=J[0].fecha+Modelo.normal(J[0]).h,otras=Object.keys(jornadas()).sort();
- let html=`<div class="c"><h2>Pronóstico del ${dia(J[0].fecha)}</h2><p>${otras.length>1?`<select id="jor" aria-label="Jornada">${otras.map(k=>`<option value="${k}" ${k===esta?'selected':''}>${dia(k.slice(0,8))}, ${HIPO[k.slice(8)]||k.slice(8)}</option>`).join('')}</select>`:HIPO[esta.slice(8)]||''}</p><p class="mu">La <b>nota</b> va de 1 a 99 y no mira las cuotas de hoy: 50 es un caballo medio de su carrera. Toca un caballo para ver de dónde sale; «cuotas anteriores» es lo que la gente confió en él en sus carreras pasadas, y «expertos», lo que opina la revista A Galopar.</p>${prs.some(x=>x&&!x.expertos)&&mod.con?'<p>Carga la revista A Galopar de esta jornada: con ella acierta más.</p>':''}<p class="mu">Si escribes la cuota a ganador de <b>todos</b> los caballos de una carrera, las probabilidades también tienen en cuenta al público.</p></div>`;
+ let html=`<div class="c"><h2>Pronóstico del ${dia(J[0].fecha)}</h2><p>${otras.length>1?`<select id="jor" aria-label="Jornada">${otras.map(k=>`<option value="${k}" ${k===esta?'selected':''}>${dia(k.slice(0,8))}, ${HIPO[k.slice(8)]||k.slice(8)}</option>`).join('')}</select>`:HIPO[esta.slice(8)]||''}</p><p class="mu">La <b>nota</b> va de 1 a 99 y no mira las cuotas de hoy: 50 es un caballo medio de su carrera. Toca un caballo para ver de dónde sale. «Expertos» es lo que opina la revista A Galopar.</p>${prs.some(x=>x&&!x.expertos)&&mod.con?'<p>Carga la revista A Galopar de esta jornada: con ella acierta más.</p>':''}<p class="mu">Si escribes la cuota a ganador de <b>todos</b> los caballos de una carrera, las probabilidades también tienen en cuenta al público.</p></div>`;
  J.forEach((r,n)=>{const x=prs[n];
   html+=`<div class="c"><h2>${n+1}ª · ${esc(r.premio)}</h2><div class="mu">${esc(r.Hora||'')} · ${esc(r.Distancia||'?')} m · ${x?['historial',x.expertos?'expertos':'',x.tipo==='mixto'?'cuotas':''].filter(Boolean).join(' + '):'sin datos'}</div>${!r.Distancia||r.dudosa||r.mano?`<label class="chk">Distancia <input class="q" style="width:70px" inputmode="numeric" data-r="${r.id}" data-m="1" value="${r.Distancia||''}"> m</label>${r.mano?'':`<div class="mu">${r.Distancia?'No se lee bien en el PDF: compruébala.':'El PDF no la trae: escríbela.'}</div>`}`:''}<div class="ho ti"><span>Nota y caballo</span><span>Cuota</span><span>Corre</span></div>`;
   const orden=r.c.map((c,i)=>({c,i,k:x?x.ix.indexOf(i):-1})).sort((a,b)=>(a.k<0)-(b.k<0)||(a.k>=0?x.p[b.k]-x.p[a.k]:0)),tope=x?Math.max(...x.notas.map(n=>n.nota)):0;
@@ -196,11 +196,11 @@ function dinero(d){if(!d)return '';const m=d.modelo,g=m.cobrado-m.n;
   <p><b>${juicio}</b></p><p class="mu">Sobre el papel, en las mismas ${val.n} carreras y cobrando el dividendo final. De cada 100 € jugados, el hipódromo devuelve unos ${(100*d.pago).toFixed(0)} €.</p>`}
 function fiabilidad(){
  if(!Object.keys(D).length){$('val').innerHTML='';return}
- let html='<div class="c"><h2>¿Es fiable?</h2><p class="mu">Pronostica las últimas jornadas usando solo lo anterior y lo compara con los dividendos del público. Tarda alrededor de un minuto.</p><button id="prob">Probar el modelo</button>';
+ let html='<div class="c"><h2>¿Es fiable?</h2><p class="mu">Pronostica las últimas jornadas usando solo lo anterior y lo compara con los dividendos del público. Tarda menos de un minuto.</p><button id="prob">Probar el modelo</button>';
  if(val===false)html+='<p>Faltan carreras: hacen falta al menos 15 jornadas después del arranque.</p>';
  if(val){const f=[['publico','Público (dividendos)'],['historial','Modelo sin cuotas'],['mixto','Modelo + cuotas']];
   const veredicto=([a,b])=>a>0?'mejora al público':b<0?'es peor que el público':'no se distingue del público',sg=v=>Math.abs(v)<5e-4?'0,000':(v<0?'−':'+')+coma(Math.abs(v));
-  html+=`<p class="mu">${val.n.toLocaleString('es-ES')} carreras, del ${dia(val.desde)} al ${dia(val.hasta)}.</p><table class="va"><tr><th></th><th>Acierta</th><th>Error</th><th>Quínt.</th></tr>${f.map(([t,n])=>`<tr><td>${n}</td><td>${pc(val[t].ac)}</td><td>${coma(val[t].ll)}</td><td>${val[t].q} de ${val.jornadas}</td></tr>`).join('')}</table>
+  html+=`<p class="mu">${val.n.toLocaleString('es-ES')} carreras, del ${dia(val.desde)} al ${dia(val.hasta)}${val.rev?`. En ${val.rev.toLocaleString('es-ES')} se sabe lo que opinaba la revista`:''}.</p><table class="va"><tr><th></th><th>Acierta</th><th>Error</th><th>Quínt.</th></tr>${f.map(([t,n])=>`<tr><td>${n}</td><td>${pc(val[t].ac)}</td><td>${coma(val[t].ll)}</td><td>${val[t].q} de ${val.jornadas}</td></tr>`).join('')}</table>
   <p><b>Sin cuotas, ${veredicto(val.historial.mejora)}.</b><br><b>Con cuotas, ${veredicto(val.mixto.mejora)}.</b></p>
   <h3>Qué aporta cada grupo</h3><table class="va"><tr><th></th><th>Error si se quita</th><th></th></tr>${val.aporta.map(a=>`<tr><td>${a.n}</td><td>${sg(a.dif)}</td><td>${a.ic[0]>0?'<b>ayuda</b>':a.ic[1]<0?'estorba':'no se nota'}</td></tr>`).join('')}</table>
   ${dinero(val.dinero)}
