@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="Quíntuple">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icono.png">
+<link rel="icon" href="icono.png">
+<title>Lector de carreras</title>
+<meta name="claude:search" content="Carga en el móvil el archivo de carreras de la Zarzuela descargado con un atajo y muestra caballos, jinetes, entrenadores y dividendos. Sirve de prueba para un sistema de pronósticos de Quíntuple Plus.">
+<style>
+:root{--bg:#eef2ec;--card:#fff;--ink:#16291f;--mu:#566b5f;--ac:#0f6b45;--ln:#c9d6cd;--acink:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1712;--card:#17221b;--ink:#e4efe7;--mu:#9ab0a2;--ac:#57c592;--ln:#2b3d31;--acink:#082015;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1712;--card:#17221b;--ink:#e4efe7;--mu:#9ab0a2;--ac:#57c592;--ln:#2b3d31;--acink:#082015;color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 24px;max-width:680px;margin:0 auto}
+h1{font-size:24px;margin:0 0 4px;color:var(--ac)}h2{font-size:16px;margin:0}
+.mu{color:var(--mu);font-size:14px}
+.c{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:14px;margin-top:14px}
+label.b,button{display:inline-block;border:1px solid var(--ac);border-radius:8px;padding:10px 14px;font:600 15px system-ui,sans-serif;background:var(--ac);color:var(--acink);cursor:pointer}
+button{background:transparent;color:var(--ac)}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+input:focus-visible+label,button:focus-visible{outline:3px solid var(--ink)}
+.n{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.n b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.x{overflow-x:auto;margin-top:8px}table{border-collapse:collapse;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+td,th{padding:5px 8px;border-bottom:1px solid var(--ln);text-align:left}
+</style>
+</head>
+<body>
+<h1>Lector de carreras</h1>
+<p class="mu">Prueba: elige el archivo <b>carreras.txt</b> que ha creado el atajo. Se lee en tu teléfono y no se envía a ningún sitio.</p>
+<input type="file" id="f" multiple accept=".txt,.html,text/plain,text/html"><label class="b" for="f">Elegir archivo</label>
+<p id="msg" role="status"></p>
+<div id="res"></div>
+<script>
+const K='carreras1';let D={},guarda=true;try{D=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
+const $=i=>document.getElementById(i),limpio=e=>e?e.textContent.replace(/\s+/g,' ').trim():'';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// El atajo guarda cada página en base64; aquí se devuelve a texto
+function descodificar(t){if(!t.includes('PCFET0NU'))return t;
+ return t.split(/(?=PCFET0NU)/).map(b=>{let x=b.replace(/[^A-Za-z0-9+\/]/g,'');if(x.length%4==1)x=x.slice(0,-1);
+  try{return new TextDecoder().decode(Uint8Array.from(atob(x),c=>c.charCodeAt(0)))}catch(e){return ''}}).join('\n')}
+function leer(texto){const out=[];
+ for(const trozo of texto.split(/(?=<!DOCTYPE html)/i)){
+  const d=new DOMParser().parseFromString(trozo,'text/html'),t=d.querySelector('#datatable');if(!t)continue;
+  const enlace=[...d.querySelectorAll('link[rel=alternate],link[rel=canonical]')].map(l=>l.getAttribute('href')||'').find(h=>/\/carrera\/\d+\/\d{8}/.test(h));
+  const m=enlace&&enlace.match(/\/carrera\/(\d+)\/(\d{8})/);if(!m)continue;
+  const info={};d.querySelectorAll('td').forEach(td=>{const s=td.querySelector('strong');if(s){const k=limpio(s).replace(':','');if(['Hora','Pista','Distancia','Tiempo'].includes(k))info[k]=limpio(td).slice(limpio(s).length).trim()}});
+  const c=[...t.querySelectorAll('tbody tr')].map(tr=>[...tr.children].map(limpio)).filter(r=>r.length>=10)
+   .map(r=>({pos:+r[0],caballo:r[1],peso:r[2],edad:r[3],dist:r[4],mant:r[5],div:parseFloat(r[6].replace(',','.'))||0,prop:r[7],prep:r[8],jin:r[9]}));
+  if(c.length)out.push({id:m[1],fecha:m[2],premio:limpio(d.querySelector('h1')),...info,c})}
+ return out}
+const dia=f=>f.slice(6)+'/'+f.slice(4,6)+'/'+f.slice(0,4);
+function pintar(){const R=Object.values(D).sort((a,b)=>b.fecha.localeCompare(a.fecha)||a.id-b.id);if(!R.length){$('res').innerHTML='<div class="c mu">Todavía no hay carreras cargadas.</div>';return}
+ const todos=R.flatMap(r=>r.c),n=k=>new Set(todos.map(x=>x[k])).size;
+ $('res').innerHTML=`<div class="c"><div class="n"><div><b>${R.length}</b>carreras</div><div><b>${n('caballo')}</b>caballos</div><div><b>${n('jin')}</b>jinetes</div><div><b>${n('prep')}</b>entrenadores</div></div><p class="mu">Del ${dia(R[R.length-1].fecha)} al ${dia(R[0].fecha)}. Caballos con dividendo: ${todos.filter(x=>x.div>0).length} de ${todos.length}.${guarda?'':' Este navegador no ha podido guardarlas.'}</p><button id="del">Borrar todo</button></div>`
+ +R.slice(0,6).map(r=>`<div class="c"><h2>${esc(r.premio)}</h2><div class="mu">${dia(r.fecha)} · ${esc(r.Distancia||'')} · pista ${esc(r.Pista||'?')} · ${esc(r.Tiempo||'')}</div><div class="x"><table><tr><th>Puesto</th><th>Caballo</th><th>Divid.</th><th>Jinete</th><th>Entrenador</th><th>Peso</th></tr>${r.c.map(x=>`<tr><td>${x.pos>=93?x.pos+' (no acabó)':x.pos}</td><td>${esc(x.caballo)}</td><td>${x.div||'—'}</td><td>${esc(x.jin)}</td><td>${esc(x.prep)}</td><td>${esc(x.peso)}</td></tr>`).join('')}</table></div></div>`).join('')+(R.length>6?'<p class="mu">Se muestran las 6 más recientes.</p>':'');
+ let seguro=false;$('del').onclick=e=>{if(!seguro){seguro=true;e.target.textContent='Pulsa otra vez para borrar';return}D={};try{localStorage.removeItem(K)}catch(x){}$('msg').textContent='';pintar()}}
+$('f').onchange=async e=>{let leidas=0,crudo='';
+ for(const f of e.target.files){const t=descodificar(await f.text());crudo=crudo||t;for(const r of leer(t)){D[r.id]=r;leidas++}}
+ try{localStorage.setItem(K,JSON.stringify(D));guarda=true}catch(x){guarda=false}
+ $('msg').textContent=leidas?`Leídas ${leidas} carreras.`:/<table|<!DOCTYPE/i.test(crudo)?'El archivo tiene páginas, pero ninguna con resultados de carreras.':'El archivo no contiene el código de las páginas, solo texto. Revisa el paso de Base64 del atajo y dímelo.';
+ e.target.value='';pintar()};
+pintar();
+</script>
+</body>
+</html>
