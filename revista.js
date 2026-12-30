@@ -30,7 +30,7 @@ M.programa=function(I,est){
 
 // Página de análisis de otro experto: «Selección: X» y «Alternativas: Y - Z» de cada carrera
 M.analisis=function(I){return I.filter(i=>/^Selecci[oó]n/i.test(i.s)&&i.x<520).map(z=>{
- const B=I.filter(i=>i.x>z.x-3&&i.x<z.x+(z.y<360&&z.x>400?190:128)&&i.y>z.y-2.5&&i.y<z.y+50).sort((a,b)=>Math.abs(a.y-b.y)<2.5?a.x-b.x:a.y-b.y);let t='';
+ const B=I.filter(i=>i.x>z.x-3&&i.x<z.x+(z.y<360&&z.x>400?190:121)&&i.y>z.y-2.5&&i.y<z.y+50).sort((a,b)=>Math.abs(a.y-b.y)<2.5?a.x-b.x:a.y-b.y);let t='';
  for(const i of B){if(i!==z&&/^Selecci|CARRERA/i.test(i.s))break;if(i.h>z.h+1.5||i.h<z.h-1.5)continue;t+=' '+i.s}
  const m=t.match(/Selecci[oó]n:?\s*(.*?)\s*(?:Alternativas?:?\s*(.*))?$/i);return m?{sel:m[1].trim(),alt:(m[2]||'').split(/\s+-\s+|\s+[–—]\s+|,\s+|\s+y\s+/).map(x=>x.trim()).filter(Boolean)}:null}).filter(x=>x&&x.sel)};
 
@@ -71,7 +71,7 @@ M.tecnicos=function(I,est){const T=I.find(i=>/\(\d\d-\d\d-\d\d\)/.test(i.s)&&/TE
 // Lee la revista entera: programas, resultados técnicos y últimas actuaciones. paginas: los trozos de texto de cada una
 M.deTrozos=function(paginas){const est={},prog=[],tec=[],lin=[],ana=[];
  for(const I of paginas){const t=I.map(i=>i.s).join(' ');
-  if(/ÚLTIMAS ACTUACIONES/i.test(t)&&!/JOCKEY \(EFEC/i.test(t)){lin.push(...M.columnas(I.filter(i=>!/^(ÚLTIMAS ACTUACIONES|A GALOPAR)$/i.test(i.s)&&!/^(ESPAÑA|EXTRANJERO) - \d{4}$/.test(i.s))));continue}
+  if(I.some(i=>/^ÚLTIMAS ACTUACIONES$/i.test(i.s)&&i.y<85&&i.h>9)&&!/JOCKEY \(EFEC/i.test(t)){lin.push(...M.columnas(I.filter(i=>!/^(ÚLTIMAS ACTUACIONES|A GALOPAR)$/i.test(i.s)&&!/^(ESPAÑA|EXTRANJERO) - \d{4}$/.test(i.s))));continue}
   const v=M.tecnicos(I,est);if(v.length){tec.push(...v);continue}
   const r=M.programa(I,est);if(r)prog.push(r);else ana.push(...M.analisis(I))}
  // la selección del analista se reconoce por el nombre del caballo; sel: 1 elegido, 2 alternativa
