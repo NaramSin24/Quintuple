@@ -177,11 +177,12 @@ const matriz=(f,cols,esc,p=1)=>{const d=cols.length,Z=new Float64Array(f.X.lengt
 // desc: el 2º y el 3º se deciden más por azar que el 1º; sin ese descuento se infla a los caballos con pocas opciones
 const DESC=[1,.8,.65];
 function ajustar(dat,b0,lam,ini,desc=DESC){
+ const D=dat.length,nn=Int32Array.from(dat,x=>x.n),ZZ=dat.map(x=>x.Z),OO=Int32Array.from(dat.flatMap(x=>[0,1,2].map(h=>x.orden[h]))),pp=Float64Array.from(dat,x=>x.p===undefined?1:x.p);
  const d=b0.length,u=new Float64Array(32),p=new Float64Array(32),m=new Float64Array(d),G=new Float64Array(d),He=new Float64Array(d*d);
  const pasada=(c,der)=>{let v=0;if(der)He.fill(0);
   for(let k=0;k<d;k++){const z=c[k]-b0[k];v-=lam[k]*z*z/2;if(der){G[k]=-lam[k]*z;He[k*d+k]=lam[k]+1e-9}}
-  for(const {n,Z,orden,p:pe=1} of dat){for(let i=0;i<n;i++){let s=0;for(let k=0,z=i*d;k<d;k++)s+=Z[z+k]*c[k];u[i]=s}
-   let fuera=0;for(let h=0;h<3;h++){const g=orden[h];if(g<0||n-h<2)break;
+  for(let q0=0;q0<D;q0++){const n=nn[q0],Z=ZZ[q0],pe=pp[q0];for(let i=0;i<n;i++){let s=0;for(let k=0,z=i*d;k<d;k++)s+=Z[z+k]*c[k];u[i]=s}
+   let fuera=0;for(let h=0;h<3;h++){const g=OO[3*q0+h];if(g<0||n-h<2)break;
     const e=desc[h];let mx=-Infinity,s=0;for(let i=0;i<n;i++)if(!(fuera>>>i&1)&&u[i]>mx)mx=u[i];
     for(let i=0;i<n;i++){p[i]=fuera>>>i&1?0:Math.exp(e*(u[i]-mx));s+=p[i]}
     const w=[1,.6,.4][h]*pe;v+=w*Math.log(p[g]/s+1e-12);
