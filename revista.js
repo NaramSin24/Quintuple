@@ -38,7 +38,7 @@ M.analisis=function(I){return I.filter(i=>/^Selecci[oó]n/i.test(i.s)&&i.x<520).
 const NOM=/^((?:[A-ZÁÉÍÓÚÜÑÇ0-9’'´`.\-&]+(?:\s+|$))+?)(?=(?:Sr\.|Srta\.|Sra\.|Ch\.|[A-ZÁÉÍÓÚÑ]\.|[A-ZÁÉÍÓÚÑ][a-zà-ÿ]))/;
 const fecha=s=>{const m=String(s).match(/(\d{1,2})[-.\/](\d{1,2})[-.\/](\d{2,4})/);return m?(m[3].length===2?'20':'')+m[3]+m[2].padStart(2,'0')+m[1].padStart(2,'0'):''};
 const tiempo=s=>{const m=String(s).match(/(\d)\s*[’'′]\s*(\d{1,2})\s*[”"″]\s*(\d{1,2})/);return m?+m[1]*60+ +m[2]+ +('0.'+m[3]):0};
-const suelo=s=>{const t=llano(s);return {s:/ARENA/.test(t)?'A':/FIBRA/.test(t)?'F':'H',ter:t.replace(/HIERBA|ARENA|FIBRA|TERRENO:?/g,'').trim().toLowerCase()}};
+const suelo=s=>{const t=llano(s);return {s:/ARENA/.test(t)?'A':/FIBRA/.test(t)?'F':'H',ter:t.replace(/HIERBA|ARENA|FIBRA|TERRENO:?|PISTA/g,'').replace(/\(.*?\)/g,'').replace(/[^A-Z ]+/g,' ').replace(/\s+/g,' ').trim().toLowerCase()}};
 // «Últimas actuaciones»: tres columnas de carreras seguidas, que pasan de una columna y de una página a la siguiente
 M.columnas=function(I){const c=[[],[],[]];for(const i of I)if(i.y>56&&i.x>50)c[Math.min(2,Math.floor((i.x-52)/174.5))].push(i);
  return c.flatMap((v,k)=>{const x0=52+174.5*k,L=[];for(const i of v.sort((a,b)=>a.y-b.y||a.x-b.x)){const u=L[L.length-1];if(u&&Math.abs(u.y-i.y)<2.2)u.v.push(i);else L.push({y:i.y,v:[i]})}
@@ -63,7 +63,7 @@ M.tecnicos=function(I,est){const T=I.filter(i=>/\(\d\d-\d\d-\d\d\)/.test(i.s)&&i
  const cab=I.filter(i=>i.s==='CABALLO'&&I.some(z=>z.s==='LLE'&&Math.abs(z.y-i.y)<2)).sort((a,b)=>a.y-b.y);const fin=()=>{if(T.length){const u=pon(T[T.length-1]);est.tf=u.f;est.th=u.h;est.tt=u.t}};if(!cab.length||!T.length&&!antes.f){fin();return []}
  const out=cab.map((z,k)=>{const y1=z.y,de=T.filter(t=>t.y<y1),J=de.length?pon(de[de.length-1]):antes,y2=cab[k+1]?cab[k+1].y-40:1e9,ar=I.filter(i=>i.y<y1-3&&i.y>y1-42),tit=ar.find(i=>/^PREMIO/i.test(i.s)&&i.y<y1-30),met=ar.find(i=>/METROS/i.test(i.s)),reloj=ar.filter(i=>i.x>480&&/[’']/.test(i.s)).sort((a,b)=>a.x-b.x)[0],sx=ar.find(i=>/^(HIERBA|ARENA|FIBRA)/i.test(i.s));
   const H=I.filter(i=>Math.abs(i.y-y1)<2),X=n=>{const h=H.find(i=>i.s===n);return h?h.x+h.w/2:-99},cx={ant:X('ANT'),m:X('1000'),q:X('400'),lle:X('LLE'),kg:X('KG'),jin:X('JINETE'),prep:X('PREPARADOR'),prop:X('CUADRA'),cu:X('DIST'),div:X('DIV'),val:X('VAL'),caj:X('CS')};
-  const su=suelo((sx?sx.s+' ':'')+(J.t||'')),r={ref:(ar.find(i=>/^\d{1,3}$/.test(i.s)&&i.x<75)||{s:''}).s,f:J.f,h:J.h,k:parseInt((ar.find(i=>/^\d+ª$/.test(i.s))||{s:'0'}).s),n:tit?tit.s:'',d:met?num(met.s):0,...su,w:reloj?tiempo(reloj.s):0,c:[]};
+  const ps=llano(met?met.s:'').match(/METROS\s*([AHF])/),tz=llano(J.t||'').split('/'),su=suelo(ps&&tz.length>1?({A:'ARENA ',H:'HIERBA ',F:'FIBRA '})[ps[1]]+(tz.find(x=>x.includes(({A:'ARENA',H:'HIERBA',F:'FIBRA'})[ps[1]]))||''):(sx?sx.s+' ':'')+(J.t||'')),r={ref:(ar.find(i=>/^\d{1,3}$/.test(i.s)&&i.x<75)||{s:''}).s,f:J.f,h:J.h,k:parseInt((ar.find(i=>/^\d+ª$/.test(i.s))||{s:'0'}).s),n:tit?tit.s:'',d:met?num(met.s):0,...su,w:reloj?tiempo(reloj.s):0,c:[]};
   const F=[];for(const i of I.filter(i=>i.y>y1+4&&i.y<y2).sort((a,b)=>a.y-b.y)){const u=F[F.length-1];if(u&&Math.abs(u.y-i.y)<2)u.v.push(i);else F.push({y:i.y,v:[i]})}
   for(const {v} of F){const pos=v.find(i=>Math.abs(i.x+i.w/2-cx.lle)<8),nom=v.filter(i=>i.x>cx.lle+10&&i.x<cx.kg-9);if(/CRIADOR/.test(v.map(i=>i.s).join(' ')))break;if(!pos||!nom.length||!/^\d+$|^[A-Z]/.test(pos.s))continue;
    const en=(a,b)=>junta(v.filter(i=>i.x>=a&&i.x<b)),cen=(c,d=9)=>(v.find(i=>Math.abs(i.x+i.w/2-c)<d)||{s:''}).s;
