@@ -33,13 +33,13 @@ h3{font-size:15px;margin:12px 0 0}.big{font-size:22px;font-weight:700;font-varia
 </head>
 <body>
 <h1>Quíntuple Plus</h1>
-<p class="mu">Carga el <b>carreras.txt</b> del atajo, sea de carreras ya corridas o del programa de una jornada próxima. Todo se queda en tu teléfono.</p>
+<p class="mu">Carga el <b>carreras.txt</b> del atajo, sea de carreras ya corridas o del programa de una jornada próxima. Todo se queda en tu teléfono. <b>Versión 2.</b></p>
 <input type="file" id="f" multiple accept=".txt,.html,text/plain,text/html"><label class="b" for="f">Elegir archivo</label>
 <p id="msg" role="status"></p>
 <div id="pro"></div>
 <div id="val"></div>
 <div id="res"></div>
-<script src="modelo.js?v=1"></script>
+<script src="modelo.js?v=2"></script>
 <script>
 const K='carreras1',KP='programa1',KB='presupuesto';let D={},P={},guarda=true,presupuesto=16,mod=null,val=null;
 try{D=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
@@ -61,9 +61,9 @@ function leer(texto){const res=[],prog=[];
   const base={id:m[1],fecha:m[2],premio:limpio(d.querySelector('h1'))};
   const cab=filas.findIndex(f=>f.includes('Caballo'));
   if(cab>=0&&filas[cab].includes('Cajón')){ // programa: carrera todavía sin correr
-   const k=n=>filas[cab].indexOf(n),titulo=limpio(t),dist=titulo.match(/(\d{3,4})\s*mts/),hora=titulo.match(/Hora\s*(\d{1,2}:\d{2})/);
-   const c=filas.slice(cab+1).filter(f=>f.length===filas[cab].length).map(f=>({num:f[k('Nº')],caballo:f[k('Caballo')],edad:f[k('Edad')],peso:f[k('Kg.')],jin:f[k('Jinete')],prep:f[k('Entrenador')],cajon:f[k('Cajón')],div:0}));
-   if(c.length)prog.push({...base,Distancia:dist?dist[1]:'',Hora:hora?hora[1]:'',c});continue}
+   const k=n=>filas[cab].indexOf(n),titulo=limpio(t),dist=titulo.match(/(\d{3,4})\s*mts/),hora=titulo.match(/Hora\s*(\d{1,2}:\d{2})/),pista=titulo.match(/\d\s*mts\.?\s*-\s*([A-Z])(?![A-Za-z])/);
+   const c=filas.slice(cab+1).filter(f=>f.length===filas[cab].length).map(f=>({num:f[k('Nº')],caballo:f[k('Caballo')],edad:f[k('Edad')],peso:f[k('Kg.')],ult:f[filas[cab].findIndex(z=>z.startsWith('Últ'))]||'',jin:f[k('Jinete')],prep:f[k('Entrenador')],cajon:f[k('Cajón')],div:0}));
+   if(c.length)prog.push({...base,Distancia:dist?dist[1]:'',Pista:pista?pista[1]:'',Hora:hora?hora[1]:'',c});continue}
   const info={};d.querySelectorAll('td').forEach(td=>{const s=td.querySelector('strong');if(s){const k=limpio(s).replace(':','');if(['Hora','Pista','Distancia','Tiempo'].includes(k))info[k]=limpio(td).slice(limpio(s).length).trim()}});
   const c=[...t.querySelectorAll('tbody tr')].map(tr=>[...tr.children].map(limpio)).filter(r=>r.length>=10&&!isNaN(parseInt(r[0])))
    .map(r=>({pos:+r[0],caballo:r[1],peso:r[2],edad:r[3],dist:r[4],mant:r[5],div:parseFloat(r[6].replace(',','.'))||0,prop:r[7],prep:r[8],jin:r[9]}));
@@ -113,9 +113,10 @@ function fiabilidad(){
  if(!Object.keys(D).length){$('val').innerHTML='';return}
  let html='<div class="c"><h2>¿Es fiable?</h2><p class="mu">Pronostica las últimas jornadas usando solo lo anterior y lo compara con los dividendos del público. Tarda unos segundos.</p><button id="prob">Probar el modelo</button>';
  if(val===false)html+='<p>Faltan carreras: hacen falta al menos 15 jornadas después del arranque.</p>';
- if(val){const f=[['publico','Público (dividendos)'],['historial','Modelo sin cuotas'],['mixto','Modelo + cuotas']];
+ if(val){const f=[['publico','Público (dividendos)'],['basico','Sin cuotas, antes'],['historial','Sin cuotas, ampliado'],['mixto','Modelo + cuotas']];
   const veredicto=t=>{const [a,b]=val[t].mejora;return a>0?'mejora al público':b<0?'es peor que el público':'no se distingue del público'};
   html+=`<p class="mu">${val.n} carreras, del ${dia(val.desde)} al ${dia(val.hasta)}.</p><div class="x"><table><tr><th></th><th>Acierta ganador</th><th>Error</th><th>Quíntuples</th></tr>${f.map(([t,n])=>`<tr><td>${n}</td><td>${pc(val[t].ac)}</td><td>${coma(val[t].ll)}</td><td>${val[t].q} de ${val.jornadas}</td></tr>`).join('')}</table></div>
+  <p><b>Las variables nuevas ${val.ampliado[0]>0?'mejoran el modelo':val.ampliado[1]<0?'lo empeoran':'no cambian el resultado de forma clara'}.</b></p>
   <p><b>Sin cuotas, el modelo ${veredicto('historial')}.</b><br><b>Con cuotas, ${veredicto('mixto')}.</b></p>
   <p class="mu">Error: cuanto más bajo, mejor (al azar sería ${coma(val.azar)}). Quíntuples: jornadas acertadas jugando hasta ${val.presupuesto} €. El público se mide con el dividendo final, que no se conoce cuando apuestas.</p>`}
  $('val').innerHTML=html+'</div>';

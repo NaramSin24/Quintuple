@@ -11,13 +11,18 @@ const acabo=p=>p>0&&p<93;
 const corren=r=>r.c.filter(x=>acabo(x.pos)||x.div>0);
 
 M.estado=()=>({cab:{},jin:{},prep:{}});
-const ficha=(t,k)=>t[k]||(t[k]={n:0,g:0,t:0,s:0,u:[],fecha:'',d:[],elo:1500});
+const ficha=(t,k)=>t[k]||(t[k]={n:0,g:0,t:0,s:0,u:[],fecha:'',d:[],r:[],jk:'',par:{},elo:1500});
 
 const tasa=(exitos,n,base,k)=>(exitos+k*base)/(n+k)-base;
 const media=(v,k)=>(v.reduce((a,b)=>a+b,0)+.5*k)/(v.length+k)-.5;
 
 M.NOMBRES=['Victorias del caballo','Podios del caballo','Forma (3 últimas)','Regularidad','Debutante','Largo descanso',
- 'Aptitud a la distancia','Victorias del jinete','Podios del jinete','Victorias del preparador','Podios del preparador','Peso','Edad','Nivel de rivales batidos'];
+ 'Aptitud a la distancia','Victorias del jinete','Podios del jinete','Victorias del preparador','Podios del preparador','Peso','Edad','Nivel de rivales batidos',
+ 'Cambio de nivel de la carrera','Aptitud a la pista','Cambio de distancia','Pareja caballo-jinete','Cambio de jinete'];
+const BASICAS=14; // las de la primera versión, para comparar
+
+// Últimas actuaciones del programa, p. ej. [03,04,95]: sirven si el caballo no está en el historial
+const programa=s=>(String(s||'').match(/\d+/g)||[]).map(v=>{const p=+v;return p>0&&p<93?Math.max(0,1-(p-1)/8):0});
 
 // Variables de cada participante de una carrera (r.c = lista de participantes)
 M.variables=function(E,r,lista){
@@ -26,20 +31,24 @@ M.variables=function(E,r,lista){
  const fs=lista.map(x=>ficha(E.cab,nom(x.caballo))),elom=fs.reduce((a,f)=>a+f.elo,0)/fs.length;
  return lista.map((x,i)=>{const c=fs[i],j=ficha(E.jin,nom(x.jin)),p=ficha(E.prep,nom(x.prep));
   const cerca=c.d.filter(v=>Math.abs(v[0]-dist)<=200).map(v=>v[1]);
-  return [tasa(c.g,c.n,.11,5),tasa(c.t,c.n,.33,5),media(c.u,2),media(c.d.map(v=>v[1]),3),
-   c.n?0:1,c.n&&dias(c.fecha,r.fecha)>90?1:0,media(cerca,3),
+  const pista=r.Pista?c.d.filter(v=>v[2]===r.Pista).map(v=>v[1]):[],ult=c.n?[]:programa(x.ult),jk=nom(x.jin),antes=c.d.length?c.d[c.d.length-1][0]:0;
+  return [tasa(c.g,c.n,.11,5),tasa(c.t,c.n,.33,5),media(ult.length?ult.slice(-3):c.u,2),media(ult.length?ult:c.d.map(v=>v[1]),3),
+   c.n||ult.length?0:1,c.n&&dias(c.fecha,r.fecha)>90?1:0,media(cerca,3),
    tasa(j.g,j.n,.11,20),tasa(j.t,j.n,.33,20),tasa(p.g,p.n,.11,20),tasa(p.t,p.n,.33,20),
-   num(x.peso)?(num(x.peso)-pm)/4:0,parseInt(x.edad)?parseInt(x.edad)-em:0,(c.elo-elom)/100]})};
+   num(x.peso)?(num(x.peso)-pm)/4:0,parseInt(x.edad)?parseInt(x.edad)-em:0,(c.elo-elom)/100,
+   c.r.length?(c.r.reduce((a,b)=>a+b,0)/c.r.length-elom)/100:0,media(pista,3),
+   antes&&dist?Math.abs(dist-antes)/400:0,media(c.par[jk]||[],3),c.jk&&c.jk!==jk?1:0]})};
 
 // Incorpora una carrera ya corrida al historial
 M.anotar=function(E,r){
  const l=corren(r),n=l.length;if(n<2)return;const dist=metros(r.Distancia);
- const fs=l.map(x=>ficha(E.cab,nom(x.caballo))),puesto=l.map(x=>acabo(x.pos)?x.pos:n+1);
+ const fs=l.map(x=>ficha(E.cab,nom(x.caballo))),nivel=fs.reduce((a,f)=>a+f.elo,0)/n,puesto=l.map(x=>acabo(x.pos)?x.pos:n+1);
  const delta=fs.map((f,i)=>{let d=0;fs.forEach((g,j)=>{if(i===j)return;
   const real=puesto[i]<puesto[j]?1:puesto[i]>puesto[j]?0:.5;d+=real-1/(1+Math.pow(10,(g.elo-f.elo)/400))});return 32*d/(n-1)});
  l.forEach((x,i)=>{const s=acabo(x.pos)?Math.max(0,1-(x.pos-1)/(n-1)):0,g=x.pos===1?1:0,t=acabo(x.pos)&&x.pos<=3?1:0;
   for(const f of [fs[i],ficha(E.jin,nom(x.jin)),ficha(E.prep,nom(x.prep))]){f.n++;f.g+=g;f.t+=t}
-  const c=fs[i];c.elo+=delta[i];c.fecha=r.fecha;c.u=[...c.u,s].slice(-3);c.d=[...c.d,[dist,s]]})};
+  const c=fs[i];c.elo+=delta[i];c.fecha=r.fecha;c.u=[...c.u,s].slice(-3);c.d=[...c.d,[dist,s,r.Pista||'']];
+  const jk=nom(x.jin);c.r=[...c.r,nivel].slice(-3);c.jk=jk;c.par[jk]=[...(c.par[jk]||[]),s]})};
 
 // Probabilidad del público a partir del dividendo
 const publico=l=>{const v=l.map(x=>x.div>0?1/x.div:.01),s=v.reduce((a,b)=>a+b,0);return v.map(y=>y/s)};
@@ -61,14 +70,14 @@ const softmax=u=>{const m=Math.max(...u),e=u.map(v=>Math.exp(v-m)),s=e.reduce((a
 function resolver(A,b){const n=b.length;for(let i=0;i<n;i++){for(let k=i+1;k<n;k++){const f=A[k][i]/A[i][i];for(let j=i;j<n;j++)A[k][j]-=f*A[i][j];b[k]-=f*b[i]}}
  const x=Array(n).fill(0);for(let i=n-1;i>=0;i--){let s=b[i];for(let j=i+1;j<n;j++)s-=A[i][j]*x[j];x[i]=s/A[i][i]}return x}
 
-// tipo: 'publico' | 'historial' | 'mixto'
-const vec=(tipo,f)=>f.q.map((q,i)=>tipo==='publico'?[Math.log(q)]:tipo==='mixto'?[Math.log(q),...f.X[i]]:f.X[i]);
-const PRIOR={publico:[1,.5],historial:[0,8],mixto:[0,30]};
+// tipo: 'publico' | 'basico' | 'historial' | 'mixto'
+const vec=(tipo,f)=>f.q.map((q,i)=>tipo==='publico'?[Math.log(q)]:tipo==='mixto'?[Math.log(q),...f.X[i]]:tipo==='basico'?f.X[i].slice(0,BASICAS):f.X[i]);
+const PRIOR={publico:[1,.5],basico:[0,8],historial:[0,8],mixto:[0,30]};
 M.ajustar=function(filas,tipo){
- if(!filas.length)return tipo==='publico'?[1]:tipo==='mixto'?[1,...M.NOMBRES.map(()=>0)]:M.NOMBRES.map(()=>0);
+ if(!filas.length)return tipo==='publico'?[1]:tipo==='mixto'?[1,...M.NOMBRES.map(()=>0)]:M.NOMBRES.slice(0,tipo==='basico'?BASICAS:undefined).map(()=>0);
  const datos=filas.map(f=>({x:vec(tipo,f),orden:f.orden})),d=datos[0].x[0].length;
  const b0=Array(d).fill(0),lam=Array(d).fill(PRIOR[tipo][1]);
- if(tipo!=='historial'){b0[0]=1;lam[0]=.5}
+ if(tipo==='publico'||tipo==='mixto'){b0[0]=1;lam[0]=.5}
  let b=b0.slice();
  const objetivo=c=>{let v=0;for(let k=0;k<d;k++)v-=lam[k]*(c[k]-b0[k])**2/2;
   for(const {x,orden} of datos){let quedan=x.map((_,i)=>i);
@@ -131,23 +140,25 @@ M.validar=function(carreras,presupuesto){
  const {filas,fechas}=M.preparar(carreras),quema=Math.min(12,Math.floor(fechas.length*.2));
  const utiles=filas.filter(f=>f.dia>=quema),ds=[...new Set(utiles.map(f=>f.dia))];
  if(utiles.length<80||ds.length<15)return null;
- const prueba=ds.slice(Math.floor(ds.length*.6)),tipos=['publico','historial','mixto'];
- const R={n:0,desde:fechas[prueba[0]],hasta:fechas[prueba[prueba.length-1]],jornadas:0,azar:0},dif={historial:[],mixto:[]};
+ const prueba=ds.slice(Math.floor(ds.length*.6)),tipos=['publico','basico','historial','mixto'];
+ const R={n:0,desde:fechas[prueba[0]],hasta:fechas[prueba[prueba.length-1]],jornadas:0,azar:0},dif={basico:[],historial:[],mixto:[]},amp=[];
  for(const t of tipos)R[t]={ll:0,ac:0,q:0};
  for(const d of prueba){
   const antes=utiles.filter(f=>f.dia<d),hoy=utiles.filter(f=>f.dia===d),P={};
   for(const t of tipos){const beta=M.ajustar(antes,t),lam=M.lambdas(antes,beta,t);P[t]={lam,p:hoy.map(f=>M.prob(beta,t,f))}}
   hoy.forEach((f,i)=>{const g=f.orden[0],ll={};R.n++;R.azar+=Math.log(f.q.length);
    for(const t of tipos){const p=P[t].p[i];ll[t]=-Math.log(p[g]+1e-12);R[t].ll+=ll[t];R[t].ac+=p[g]>=Math.max(...p)-1e-12?1:0}
-   dif.historial.push(ll.publico-ll.historial);dif.mixto.push(ll.publico-ll.mixto)});
+   dif.basico.push(ll.publico-ll.basico);amp.push(ll.basico-ll.historial);dif.historial.push(ll.publico-ll.historial);dif.mixto.push(ll.publico-ll.mixto)});
   if(hoy.length>=5&&hoy.slice(0,5).every(f=>f.orden[1]>=0)){R.jornadas++;
    for(const t of tipos){const c=M.quintuple(P[t].p.slice(0,5),P[t].lam,presupuesto);if(!c)continue;
     if(hoy.slice(0,4).every((f,i)=>c.gan[i].includes(f.orden[0]))&&c.primero.includes(hoy[4].orden[0])&&c.segundo.includes(hoy[4].orden[1]))R[t].q++}}}
  R.azar/=R.n;for(const t of tipos){R[t].ll/=R.n;R[t].ac/=R.n}
  // Intervalo del 95 % de la mejora frente al público (remuestreo)
  const z=azar(12345);
- for(const t of ['historial','mixto']){const v=dif[t],m=[];for(let k=0;k<2000;k++){let s=0;for(let i=0;i<v.length;i++)s+=v[Math.floor(z()*v.length)];m.push(s/v.length)}
-  m.sort((a,b)=>a-b);R[t].mejora=[m[50],m[1949]]}
+ const intervalo=v=>{const m=[];for(let k=0;k<2000;k++){let s=0;for(let i=0;i<v.length;i++)s+=v[Math.floor(z()*v.length)];m.push(s/v.length)}
+  m.sort((a,b)=>a-b);return [m[50],m[1949]]};
+ for(const t of ['basico','historial','mixto'])R[t].mejora=intervalo(dif[t]);
+ R.ampliado=intervalo(amp); // ampliado frente a la primera versión
  return R};
 
 // Modelos entrenados con todo el historial, para pronosticar
