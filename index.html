@@ -107,8 +107,8 @@ function meterPrograma(prog){let n=0;const F=new Set(prog.map(r=>r.fecha)),ya=Ob
   r.hip=r.hip||(/^PREMIO\s+\d+[\s.]/.test(r.premio)?'D':'Z');
   // Si ya estaba, manda la web de la Zarzuela en lo que traen las dos; el PDF añade las últimas carreras. Lo escrito a mano se conserva
   const v=Object.values(P).find(x=>mismos(x.fecha,nombres(x),r.fecha,nombres(r)));let s=r;
-  if(v){s=r.pdf&&!v.pdf?v:r;const o=s===r?v:r;if(s.pdf&&v.mano)Object.assign(s,{Distancia:v.Distancia,dudosa:false,mano:1});s.q=v.q;s.pro=s.pro&&s.pro.length?s.pro:o.pro;s.ana=s.ana||o.ana;
-   for(const c of s.c){const x=o.c.find(z=>Modelo.nomC(z.caballo)===Modelo.nomC(c.caballo));if(!x)continue;for(const k of ['ant','padres','sexo','prop','ult','cajon','val','dv','op','est','sel'])if(!c[k]||!c[k].length&&k==='ant'||(k==='ant'&&x[k]&&x[k].length>c[k].length))c[k]=x[k];if(s!==v){c.div=x.div;c.fuera=x.fuera}}
+  if(v){s=r.pdf&&!v.pdf?v:r;const o=s===r?v:r;if(s.pdf&&v.mano)Object.assign(s,{Distancia:v.Distancia,dudosa:false,mano:1});s.q=v.q;s.pro=s.pro||o.pro;s.ana=s.ana||o.ana;
+   for(const c of s.c){const x=o.c.find(z=>Modelo.nomC(z.caballo)===Modelo.nomC(c.caballo));if(!x)continue;for(const k of ['ant','padres','sexo','prop','ult','cajon','val','dv','op','pr','sel'])if(!c[k]||!c[k].length&&k==='ant'||(k==='ant'&&x[k]&&x[k].length>c[k].length))c[k]=x[k];if(s!==v){c.div=x.div;c.fuera=x.fuera}}
    delete P[v.id]}
   P[s.id]=s;n++}
  return n}
@@ -150,7 +150,7 @@ const SUPE={H:'hierba',F:'fibra',A:'arena'},CORTO={Z:'Zarzuela',D:'Dos Hermanas'
 function ultimas(v){if(!v.length)return '';return `<div class="ul"><b>Últimas carreras</b>${v.map(([d,,s,pos,T,h,n])=>{const f=new Date(T*864e5).toISOString();return `<span>${f.slice(8,10)}/${f.slice(5,7)}/${f.slice(2,4)}</span><span>${pos>0&&pos<93?pos+'º':'No acabó'} de ${n}</span><span>${esc(CORTO[h]||h)}, ${d.toLocaleString('es-ES')} m ${SUPE[s]||''}</span>`}).join('')}${v.some(x=>!CORTO[x[5]])?'<span class="mu" style="grid-column:1/-1">Las del extranjero cuentan poco en la nota: allí corre contra otros rivales.</span>':''}</div>`}
 // Lo que dice la revista A Galopar
 function experto(r,c){const v=[];if(c.val)v.push(`Valor oficial <b>${coma(c.val,c.val%1?1:0)}</b>${c.dv?`, ${c.dv<0?'baja':'sube'} ${coma(Math.abs(c.dv),c.dv%1?1:0)} desde la última`:''}`);
- const p=(r.pro||[]).indexOf(+c.num);if(c.op||p>=0)v.push(`A Galopar: ${[c.op?`opción <b>${esc(c.op)}</b>`:'',p>=0?`${p+1}º de su pronóstico`:r.pro&&r.pro.length?'fuera de su pronóstico':''].filter(Boolean).join(', ')}`);
+ if(c.op||c.pr)v.push(`A Galopar: ${[c.op?`opción <b>${esc(c.op)}</b>`:'',c.pr?`${c.pr}º de su pronóstico`:r.pro?'fuera de su pronóstico':''].filter(Boolean).join(', ')}`);
  if(r.ana)v.push(`Su analista: ${c.sel===1?'<b>es su elegido</b>':c.sel===2?'lo da como alternativa':'no lo nombra'}`);
  return v.length?`<div style="margin-top:10px;font-size:13px">${v.join('<br>')}</div>`:''}
 function pronostico(){const J=jornada();

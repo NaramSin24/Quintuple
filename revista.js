@@ -89,9 +89,9 @@ const pista=(h,s)=>h==='Z'&&s==='A'?'F':s;
 M.paraApp=function(o){const por=new Map(),ya=new Set();
  for(const r of [...o.tec,...o.act]){const id=r.f+r.h+r.ref;if(ya.has(id))continue;ya.add(id);const n=r.part||r.c.length,h=r.h==='X'?r.n.split(/[.\-]/)[0].trim():r.h;
   for(const c of r.c){const k=clave(c.cab);if(!por.has(k))por.set(k,[]);por.get(k).push({T:dia(r.f),d:r.d,h,s:pista(r.h,r.s),pos:c.pos,n,kg:c.kr,div:c.div,val:c.val})}}
- return o.prog.filter(r=>r.f).map(r=>({id:'P'+r.f+'-'+r.k,fecha:r.f,n:r.k,premio:r.n.replace(/^PREMIO\s*\(\d+\)\s*/i,'PREMIO ').toUpperCase().trim(),Hora:r.hora,Pista:pista(r.h,r.s),Distancia:r.d?String(r.d):'',hip:r.h,pdf:1,pro:r.pro,ana:r.ana||0,
+ return o.prog.filter(r=>r.f).map(r=>({id:'P'+r.f+'-'+r.k,fecha:r.f,n:r.k,premio:r.n.replace(/^PREMIO\s*\(\d+\)\s*/i,'PREMIO ').toUpperCase().trim(),Hora:r.hora,Pista:pista(r.h,r.s),Distancia:r.d?String(r.d):'',hip:r.h,pdf:1,pro:r.pro.length?1:0,ana:r.ana||0,
   c:r.c.map(c=>({num:String(c.num),caballo:c.cab,edad:parseInt(c.eds)||'',sexo:(c.eds.match(/a\.?-?\s*([A-ZÑ]\w*)/)||['',''])[1],padres:c.ori,peso:c.kg===c.kr?String(c.kg):c.kg+'-'+c.kr,jin:c.jin,prep:c.prep,prop:c.prop,cajon:String(c.caj||''),ult:'',div:0,
-   val:c.val,dv:c.dv,op:c.op,est:c.est,sel:c.sel||0,ant:(por.get(clave(c.cab))||[]).filter(a=>a.T<dia(r.f)).sort((a,b)=>b.T-a.T)}))}))};
+   val:c.val,dv:c.dv,op:c.op,pr:r.pro.indexOf(c.num)+1,sel:c.sel||0,ant:(por.get(clave(c.cab))||[]).filter(a=>a.T<dia(r.f)).sort((a,b)=>b.T-a.T)}))}))};
 // Resultados técnicos en el formato del historial. cuerpos: función que pasa «1 1/4» a número
 M.resultados=(o,cuerpos)=>o.tec.filter(r=>r.f&&r.d&&r.c.length>2).map(r=>({id:'A'+r.f+r.h+(r.ref||r.k),f:r.f,h:r.h,s:pista(r.h,r.s),ter:r.ter,d:r.d,w:r.w,n:r.n.replace(/^PREMIO\s+/i,'').toUpperCase(),hora:'',
  c:r.c.map(c=>({pos:c.pos,num:'',cab:c.cab.toUpperCase(),kg:c.kr,kr:c.kr,ed:0,cu:cuerpos(c.cu),div:c.div,prop:c.prop,prep:c.prep,jin:c.jin,caj:c.caj,exp:0,val:c.val,m1:c.m1000,m4:c.m400}))}));

@@ -33,7 +33,7 @@ M.normal=function(r){
  // la web de la Zarzuela también trae Dos Hermanas: sus resultados salen sin dividendos y el premio suele empezar por un número
  const dh=!r.c.some(x=>x.div>0)&&(/^PREMIO\s+\d+[\s.]/.test(r.premio||'')||r.c.some(x=>x.pos>0)),p=(r.Pista||'')[0]||'',h=r.hip&&r.hip!=='?'?r.hip:dh?'D':'Z';
  return {id:String(r.id),f:r.fecha,h,s:p==='A'&&h==='Z'?'F':p,ter:r.ter||'',d:metros(r.Distancia),w:segundos(r.Tiempo),n:String(r.premio||'').replace(/^PREMIO\s+(\d+[\s.]+)?(PREMIO\s+)?/,''),hora:r.Hora||'',
-  c:r.c.map(x=>{const [kg,kr]=kilos(x);return {pos:x.pos||0,num:x.num||'',cab:x.caballo,kg,kr,ed:parseInt(x.edad)||0,cu:cuerpos(x.dist),div:x.div||0,prop:x.prop||'',prep:x.prep||'',jin:String(x.jin||'').replace(/\([^)]*\)?/g,'').trim(),caj:parseInt(x.cajon)||0,ult:x.ult||'',ant:x.ant,fuera:x.fuera,val:x.val||0,exp:x.op||r.pro&&r.pro.length?M.opinion(x.op,(r.pro||[]).indexOf(+x.num)+1,x.sel):0}})}};
+  c:r.c.map(x=>{const [kg,kr]=kilos(x);return {pos:x.pos||0,num:x.num||'',cab:x.caballo,kg,kr,ed:parseInt(x.edad)||0,cu:cuerpos(x.dist),div:x.div||0,prop:x.prop||'',prep:x.prep||'',jin:String(x.jin||'').replace(/\([^)]*\)?/g,'').trim(),caj:parseInt(x.cajon)||0,ult:x.ult||'',ant:x.ant,fuera:x.fuera,val:x.val||0,exp:x.op||r.pro?M.opinion(x.op,x.pr,x.sel):0}})}};
 Object.assign(M,{nomC,nomP,kilos,cuerpos,segundos});
 
 const cola=v=>{let n=v.length;while(n&&!v[n-1])n--;return v.slice(0,n)};
