@@ -168,7 +168,7 @@ M.preparar=function(carreras,filas=true){
  const fechas=Object.keys(porDia).sort();
  fechas.forEach((f,dia)=>{const hoy=porDia[f].sort((a,b)=>a.id<b.id?-1:1);
   if(filas)for(const r of hoy){const l=corren(r),orden=[1,2,3].map(p=>l.findIndex(x=>x.pos===p));
-   if(l.length>1&&l.length<31&&orden[0]>=0)F.push({dia,fecha:f,h:r.h,X:M.variables(E,r,l),q:publico(l),orden,con:l.map(x=>x.div>0),S:suma(l.map(x=>x.div>0?1/x.div:0))})}
+   if(l.length>1&&l.length<31&&orden[0]>=0)F.push({dia,id:r.id,fecha:f,h:r.h,X:M.variables(E,r,l),q:publico(l),orden,con:l.map(x=>x.div>0),S:suma(l.map(x=>x.div>0?1/x.div:0))})}
   for(const r of hoy)M.anotar(E,r);
   if(filas)M.marcas(E,diaN(f),3)});
  if(fechas.length)M.marcas(E,diaN(fechas[fechas.length-1]),filas?15:60);
