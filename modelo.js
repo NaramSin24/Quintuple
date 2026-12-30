@@ -28,9 +28,9 @@ const cuerpos=s=>{s=String(s||'').toUpperCase().trim();if(!s)return null;
 const segundos=s=>{const m=String(s||'').match(/(?:(\d+)\s*['’′:]\s*)?(\d{1,2})\s*(?:["”″.,:]|'')\s*(\d{1,2})/);return m?+(m[1]||0)*60+ +m[2]+ +('0.'+m[3]):0};
 M.normal=function(r){
  // la web de la Zarzuela también trae Dos Hermanas: el premio empieza por un número y no hay dividendos
- const dh=/^PREMIO\s+\d+[\s.]/.test(r.premio||'')&&!r.c.some(x=>x.div>0),p=(r.Pista||'')[0]||'';
- return {id:String(r.id),f:r.fecha,h:dh?'D':'Z',s:p==='A'&&!dh?'F':p,ter:r.ter||'',d:metros(r.Distancia),w:segundos(r.Tiempo),n:String(r.premio||'').replace(/^PREMIO\s+(\d+[\s.]+)?(PREMIO\s+)?/,''),hora:r.Hora||'',
-  c:r.c.map(x=>{const [kg,kr]=kilos(x);return {pos:x.pos||0,num:x.num||'',cab:x.caballo,kg,kr,ed:parseInt(x.edad)||0,cu:cuerpos(x.dist),div:x.div||0,prop:x.prop||'',prep:x.prep||'',jin:String(x.jin||'').replace(/\([^)]*\)?/g,'').trim(),caj:parseInt(x.cajon)||0,ult:x.ult||'',fuera:x.fuera}})}};
+ const dh=/^PREMIO\s+\d+[\s.]/.test(r.premio||'')&&!r.c.some(x=>x.div>0),p=(r.Pista||'')[0]||'',h=r.hip&&r.hip!=='?'?r.hip:dh?'D':'Z';
+ return {id:String(r.id),f:r.fecha,h,s:p==='A'&&h==='Z'?'F':p,ter:r.ter||'',d:metros(r.Distancia),w:segundos(r.Tiempo),n:String(r.premio||'').replace(/^PREMIO\s+(\d+[\s.]+)?(PREMIO\s+)?/,''),hora:r.Hora||'',
+  c:r.c.map(x=>{const [kg,kr]=kilos(x);return {pos:x.pos||0,num:x.num||'',cab:x.caballo,kg,kr,ed:parseInt(x.edad)||0,cu:cuerpos(x.dist),div:x.div||0,prop:x.prop||'',prep:x.prep||'',jin:String(x.jin||'').replace(/\([^)]*\)?/g,'').trim(),caj:parseInt(x.cajon)||0,ult:x.ult||'',ant:x.ant,fuera:x.fuera}})}};
 Object.assign(M,{nomC,nomP,kilos,cuerpos,segundos});
 
 // ---- Formato compacto, para guardar miles de carreras y pasarlas del Mac al teléfono: los nombres van una sola vez
@@ -74,10 +74,22 @@ const V3=Object.values(M.GRUPOS).flat();
 const V2='tg tt forma2 reg2 deb largo cerca jg jt pg pt peso edad elo cniv pista cdist pareja cjin'.split(' ');
 const TODAS=[...new Set([...V3,...V2])],IX=l=>l.map(k=>{const i=TODAS.indexOf(k);if(i<0)throw k;return i});Object.assign(M,{V3,V2,TODAS,IX});
 
+// Añade a un caballo las carreras que trae el programa y no están en el historial (otros hipódromos o el extranjero).
+// En el extranjero solo cuenta a medias el buen puesto: allí los rivales son otros y no hay datos para medirlo.
+const ESP=new Set(['Z','D','S','P','L']);
+M.completar=function(c,ant){
+ const falta=(ant||[]).filter(a=>!c.d.some(v=>Math.abs(v[4]-a.T)<=1));if(!falta.length)return c;
+ const s=a=>{const v=acabo(a.pos)&&a.n>1?Math.max(0,1-(a.pos-1)/(a.n-1)):0;return ESP.has(a.h)?v:Math.max(.5,.25+v/2)};
+ const d=[...c.d,...falta.map(a=>[a.d,s(a),a.s,a.pos,a.T,a.h,a.n])].sort((a,b)=>a[4]-b[4]),n={...c,d,n:d.length,H:{},u:d.slice(-3).map(v=>v[1]),W:0,G:0,T:0,S:0,dn:0,g:0,t:0};
+ for(const [,v,,pos,T,h] of d){const k=cae(n,T,O.H),esp=ESP.has(h),g=esp?(pos===1?1:0):.11,t=esp?(acabo(pos)&&pos<=3?1:0):.33+(v>.75?.3:0);
+  n.W=n.W*k+1;n.G=n.G*k+g;n.T=n.T*k+t;n.S=n.S*k+v;n.g+=g;n.t+=t;n.dn=T;n.H[h]=(n.H[h]||0)+1;n.hu=h}
+ // los decaimientos de cuotas van ligados a la última fecha: se trasladan a la nueva
+ const z=cae(c,n.dn,O.H);n.WQ=c.WQ*z;n.GQ=c.GQ*z;n.Q=c.Q*z;n.L=c.L*z;n.ult=n.dn;return n};
+
 // Variables de cada participante (l) de la carrera r
 M.variables=function(E,r,l){
  const T=diaN(r.f),a=+r.f.slice(0,4),dist=r.d,sup=r.s,hand=/H[ÁA]ND/i.test(r.n||''),n=l.length,ter=terreno(r.ter);
- const C=l.map(x=>caballo(E,x,T,a)),edades=l.map((x,i)=>x.ed||(C[i].nac?a-C[i].nac:0)),em=med(edades.filter(Boolean));
+ const C=l.map(x=>M.completar(caballo(E,x,T,a),x.ant)),edades=l.map((x,i)=>x.ed||(C[i].nac?a-C[i].nac:0)),em=med(edades.filter(Boolean));
  const pm=med(l.map(x=>x.kg).filter(Boolean)),elom=med(C.map(c=>c.elo));
  return l.map((x,i)=>{const c=C[i],jk=nomP(x.jin),j=ficha(E.jin,jk),p=ficha(E.prep,nomP(x.prep)),pr=ficha(E.prop,x.prop?nomP(x.prop):c.prop);
   const ed=edades[i]||em,kg=x.kg,kr=x.kr,fc=cae(c,T,O.H),fj=cae(j,T,O.HJ),fp=cae(p,T,O.HJ),fo=cae(pr,T,O.HJ),ult=c.n?[]:programa(x.ult);
@@ -97,7 +109,7 @@ M.variables=function(E,r,l){
    peso:kg?(kg-pm)/4:0,pesoh:hand&&kg?(kg-pm)/4:0,desca:kg-kr,ckgm:c.kg&&kr?kr-c.kg:0,
    edad:ed-em,joven:Math.min(ed,4),viejo:Math.max(ed-6,0),
    valorC:sv/(sw+1.5),cerca:media(cerca,3),pista:media(pista,3),cdist:antes&&dist?Math.abs(dist-antes)/400:0,
-   ldes:c.n?Math.log(Math.max(desc,5)/30):0,fresco:c.n&&desc<=12?1:0,largo:c.n&&desc>90?1:0,nrec:c.obs.filter(q=>T-q.r.T<=90).length,exper:Math.log(1+c.n),
+   ldes:c.n?Math.log(Math.max(desc,5)/30):0,fresco:c.n&&desc<=12?1:0,largo:c.n&&desc>90?1:0,nrec:c.d.filter(q=>T-q[4]<=90).length,exper:Math.log(1+c.n),
    local:c.n?hl/(c.n+1):.5,viene:c.n&&c.hu&&c.hu!==r.h?1:0,
    cajHC:sup==='H'&&corta?caj:0,cajHL:sup==='H'&&!corta?caj:0,cajFC:sup==='F'&&corta?caj:0,cajFL:sup==='F'&&!corta?caj:0,
    terr:ter*tv/(tw+2),
@@ -124,7 +136,7 @@ M.anotar=function(E,r){
   for(const [f,h] of [[c,O.H],[ficha(E.jin,jk),O.HJ],[ficha(E.prep,nomP(x.prep)),O.HJ],[ficha(E.prop,c.prop),O.HJ]]){const k=cae(f,T,h);
    f.n++;f.g+=g;f.t+=t3;f.W=f.W*k+1;f.G=f.G*k+g;f.T=f.T*k+t3;f.S=f.S*k+s;f.WQ*=k;f.GQ*=k;f.Q*=k;f.L*=k;if(q){f.WQ++;f.GQ+=g;f.Q+=q[i];f.L+=Math.log(q[i]*n)}f.dn=T}
   const o={r:R,c,y:y[i],lq:q?Math.log(q[i]):null};R.obs.push(o);c.obs.push(o);if(q)c.uq=o;
-  c.elo+=delta[i];c.ult=T;c.u=[...c.u,s].slice(-3);c.d.push([dist,s,sup]);c.r=[...c.r,nivel].slice(-3);if(kr)c.kg=c.kg?c.kg*.6+kr*.4:kr;
+  c.elo+=delta[i];c.ult=T;c.u=[...c.u,s].slice(-3);c.d.push([dist,s,sup,x.pos,T,r.h,n]);c.r=[...c.r,nivel].slice(-3);if(kr)c.kg=c.kg?c.kg*.6+kr*.4:kr;
   c.jk=jk;(c.par[jk]=c.par[jk]||[]).push(s);c.H[r.h]=(c.H[r.h]||0)+1;c.hu=r.h});};
 
 // Marcas de velocidad. Reparte cada tiempo entre: lo normal en esa distancia y pista, lo rápida que estaba
@@ -164,9 +176,11 @@ M.preparar=function(carreras,filas=true){
 
 const softmax=u=>{const m=Math.max(...u),e=u.map(v=>Math.exp(v-m)),s=suma(e);return e.map(v=>v/s)};
 // Cuánto varía cada variable dentro de una carrera: pone todas en la misma escala
-function escala(filas,cols){const d=cols.length,s=new Float64Array(d);let n=0;
- for(const f of filas){const m=f.X.length;for(let k=0;k<d;k++){const c=cols[k];let a=0,b=0;for(const x of f.X){a+=x[c];b+=x[c]*x[c]}s[k]+=b-a*a/m}n+=m-1}
- return Array.from(s,v=>{const d=Math.sqrt(Math.max(v,0)/n);return d>1e-6?d:1})}
+// Las que faltan en muchas carreras (cajón, terreno, hipódromo) se miden solo donde las hay; si no, unas pocas carreras pesarían de más
+const RARAS=new Set(IX(['local','viene','cajHC','cajHL','cajFC','cajFL','terr']));
+function escala(filas,cols){const d=cols.length,s=new Float64Array(d),n=new Float64Array(d);
+ for(const f of filas){const m=f.X.length;for(let k=0;k<d;k++){const c=cols[k];let a=0,b=0;for(const x of f.X){a+=x[c];b+=x[c]*x[c]}const v=b-a*a/m;s[k]+=v;if(v>1e-9||!RARAS.has(c))n[k]+=m-1}}
+ return Array.from(s,(v,k)=>{const d=Math.sqrt(Math.max(v,0)/(n[k]||1));return d>1e-6?d:1})}
 const matriz=(f,cols,esc,p=1)=>{const d=cols.length,Z=new Float64Array(f.X.length*d);f.X.forEach((x,i)=>{for(let k=0;k<d;k++)Z[i*d+k]=x[cols[k]]/esc[k]});return {n:f.X.length,Z,orden:f.orden,p}};
 // Ajuste por Newton. Cada puesto cuenta: 1º entero, 2º 0,6 y 3º 0,4. b0 y lam: valor de partida y cuánto cuesta alejarse de él.
 // desc: el 2º y el 3º se deciden más por azar que el 1º; sin ese descuento se infla a los caballos con pocas opciones
@@ -301,9 +315,11 @@ M.entrenar=function(carreras,guardado){
  const a=guardado&&guardado.clave===M.clave(carreras)?guardado:M.aprender(carreras);
  return a&&{...a,ajuste:a,E:M.preparar(carreras,false).E}};
 
+// El programa a veces corta un nombre («SR. SARABIA, D.»): se busca el único conocido que empieza igual
+const cercano=(t,s)=>{const k=nomP(s),f=t.get(k);if(k.length<6||f&&f.n)return s;const v=[...t].filter(([q,f])=>f.n&&q.length>5&&(q.startsWith(k)||k.startsWith(q)));return v.length===1?v[0][0]:s};
 // Pronóstico y nota de una carrera del programa. Usa las cuotas solo si están todas
 M.pronosticar=function(mod,r){
- const ix=r.c.map((_,i)=>i).filter(i=>!r.c[i].fuera),l=ix.map(i=>r.c[i]);if(l.length<2)return null;
+ const ix=r.c.map((_,i)=>i).filter(i=>!r.c[i].fuera),l=ix.map(i=>({...r.c[i],jin:cercano(mod.E.jin,r.c[i].jin),prep:cercano(mod.E.prep,r.c[i].prep)}));if(l.length<2)return null;
  const t=l.every(x=>x.div>1)?'mixto':'historial',X=M.variables(mod.E,r,l),cols=IX(V3),u=puntos(X,cols,mod.esc,mod.beta);
  const p=probs[t]({q:publico(l)},u,mod);
  // Nota: 50 es un participante medio de su carrera y 12 puntos, una desviación típica. Los grupos suman la diferencia
@@ -312,6 +328,6 @@ M.pronosticar=function(mod,r){
   // se redondea de forma que las partes sumen justo la nota
   e.map((v,k)=>[v-b[k],k]).sort((x,y)=>y[0]-x[0]).slice(0,Math.max(0,t-50-suma(b))).forEach(([,k])=>b[k]++);
   return {nota:Math.min(99,Math.max(1,t)),partes:G.map((g,k)=>[g,b[k]])}});
- return {ix,lista:l,tipo:t,lam:mod.lam[t],p,notas,pos:M.posiciones(p,mod.lam[t]),previas:l.map(x=>(mod.E.cab.get(nomC(x.cab))||{}).n||0)}};
+ return {ix,lista:l,tipo:t,lam:mod.lam[t],p,notas,pos:M.posiciones(p,mod.lam[t]),ultimas:l.map(x=>M.completar(caballo(mod.E,x,diaN(r.f),+r.f.slice(0,4)),x.ant).d.slice(-5).reverse())}};
 Object.assign(M,{lambdas,quemar,escala,matriz,ajustar,puntos,cortes,porTramos,mezclar,probs,softmax,corren,publico,diaN,med,suma});
 })(typeof module!=='undefined'?module.exports:(window.Modelo={}));
