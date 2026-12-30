@@ -68,12 +68,11 @@ const bd=()=>new Promise((ok,no)=>{const q=indexedDB.open('quintuple',1);q.onupg
 const pide=async(modo,f)=>{const b=await bd();try{return await new Promise((ok,no)=>{const t=b.transaction('kv',modo),q=f(t.objectStore('kv'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})}finally{b.close()}};
 const lee=k=>pide('readonly',s=>s.get(k)),pon=(k,v)=>pide('readwrite',s=>s.put(v,k));
 async function salvar(){try{await pon('carreras',Modelo.empaquetar(Object.values(D)));guarda=true}catch(x){guarda=false}salvarP()}
-const meter=R=>{for(const r of R)D[r.id]=r};
 // Al abrir. Si vienen de una versión anterior, se pasan al almacén nuevo y solo entonces se borra la copia vieja
 async function abrir(){let t=null;try{t=await lee('carreras')}catch(x){}
- if(t){meter(Modelo.desempaquetar(t)||[]);return}
+ if(t){for(const r of Modelo.desempaquetar(t)||[])D[r.id]=r;return}
  let v=null;try{v=JSON.parse(localStorage.getItem(K))}catch(x){}
- if(!v)return;meter(Object.values(v).map(Modelo.normal));await salvar();
+ if(!v)return;for(const r of Object.values(v).map(Modelo.normal))D[r.id]=r;await salvar();
  try{const n=Modelo.desempaquetar(await lee('carreras')).length;if(guarda&&n===Object.keys(v).length)localStorage.removeItem(K)}catch(x){}}
 function salvarP(){const v=new Date(Date.now()-30*864e5).toISOString().slice(0,10).replace(/-/g,'');for(const k in P)if(P[k].fecha<v)delete P[k];
  try{localStorage.setItem(KP,JSON.stringify(P));localStorage.setItem(KB,presupuesto)}catch(x){}}
@@ -108,15 +107,18 @@ function meterPrograma(prog){let n=0;const F=new Set(prog.map(r=>r.fecha)),ya=Ob
   r.hip=r.hip||(/^PREMIO\s+\d+[\s.]/.test(r.premio)?'D':'Z');
   // Si ya estaba, manda la web de la Zarzuela en lo que traen las dos; el PDF añade las últimas carreras. Lo escrito a mano se conserva
   const v=Object.values(P).find(x=>mismos(x.fecha,nombres(x),r.fecha,nombres(r)));let s=r;
-  if(v){s=r.pdf&&!v.pdf?v:r;const o=s===r?v:r;if(s.pdf&&v.mano)Object.assign(s,{Distancia:v.Distancia,dudosa:false,mano:1});s.q=v.q;s.pro=s.pro&&s.pro.length?s.pro:o.pro;
-   for(const c of s.c){const x=o.c.find(z=>Modelo.nomC(z.caballo)===Modelo.nomC(c.caballo));if(!x)continue;for(const k of ['ant','padres','sexo','prop','ult','cajon','val','dv','op','est'])if(!c[k]||!c[k].length&&k==='ant'||(k==='ant'&&x[k]&&x[k].length>c[k].length))c[k]=x[k];if(s!==v){c.div=x.div;c.fuera=x.fuera}}
+  if(v){s=r.pdf&&!v.pdf?v:r;const o=s===r?v:r;if(s.pdf&&v.mano)Object.assign(s,{Distancia:v.Distancia,dudosa:false,mano:1});s.q=v.q;s.pro=s.pro&&s.pro.length?s.pro:o.pro;s.ana=s.ana||o.ana;
+   for(const c of s.c){const x=o.c.find(z=>Modelo.nomC(z.caballo)===Modelo.nomC(c.caballo));if(!x)continue;for(const k of ['ant','padres','sexo','prop','ult','cajon','val','dv','op','est','sel'])if(!c[k]||!c[k].length&&k==='ant'||(k==='ant'&&x[k]&&x[k].length>c[k].length))c[k]=x[k];if(s!==v){c.div=x.div;c.fuera=x.fuera}}
    delete P[v.id]}
   P[s.id]=s;n++}
  return n}
-const quitarPrograma=r=>{for(const k in P)if(k===r.id||mismos(P[k].fecha,nombres(P[k]),r.f,r.c.map(c=>c.cab)))delete P[k]};
+// Una carrera del programa que ya tiene resultado pasa al historial con lo que se sabía antes de correrla: cajón, valor y expertos
+const alHistorial=R=>{for(const r of R)for(const k in P)if(k===r.id||mismos(P[k].fecha,nombres(P[k]),r.f,r.c.map(c=>c.cab))){
+ for(const a of Modelo.normal(P[k]).c){const c=r.c.find(z=>Modelo.nomC(z.cab)===Modelo.nomC(a.cab));if(c)for(const q of ['caj','val','exp'])c[q]=c[q]||a[q]||0}delete P[k]}
+ return R};
 async function leerPDF(f){const pdfjs=await import('./pdfjs/pdf.min.js');pdfjs.GlobalWorkerOptions.workerSrc=new URL('pdfjs/pdf.worker.min.js',location.href).href;const dd={};for(const r of Object.values(D)){const k=r.h+r.s;(dd[k]=dd[k]||{})[r.d]=(dd[k][r.d]||0)+1}
  const datos=await f.arrayBuffer(),R=await Programa.leerPrograma(new Uint8Array(datos.slice(0)),pdfjs,(h,s)=>Object.keys(dd[h+s]||{}).filter(d=>dd[h+s][d]>2));
- return R.length?R:Revista.paraApp(await Revista.leer(new Uint8Array(datos),pdfjs))}
+ if(R.length)return {prog:R,res:[]};const o=await Revista.leer(new Uint8Array(datos),pdfjs);return {prog:Revista.paraApp(o),res:Revista.resultados(o,Modelo.cuerpos)}}
 const dia=f=>f.slice(6)+'/'+f.slice(4,6)+'/'+f.slice(0,4);
 const HIPO={Z:'La Zarzuela',D:'Dos Hermanas',S:'San Sebastián',P:'Pineda',L:'Sanlúcar'};
 function pintar(){const R=Object.values(D).sort((a,b)=>b.f<a.f?-1:b.f>a.f?1:0);if(!R.length){$('res').innerHTML='<div class="c mu">Todavía no hay carreras cargadas.</div>';return}
@@ -146,10 +148,11 @@ function desglose(n){const v=n.partes.filter(p=>p[1]).sort((a,b)=>Math.abs(b[1])
  <div class="mu" style="margin-top:6px">50 de partida ${v.map(([,p])=>(p>0?'+ ':'− ')+Math.abs(p)).join(' ')} = <b>${n.nota}</b>${cero.length?`. No le suman ni le restan: ${cero.join(', ').toLowerCase()}.`:''}</div>`}
 const SUPE={H:'hierba',F:'fibra',A:'arena'},CORTO={Z:'Zarzuela',D:'Dos Hermanas',S:'San Sebastián',P:'Pineda',L:'Sanlúcar'};
 function ultimas(v){if(!v.length)return '';return `<div class="ul"><b>Últimas carreras</b>${v.map(([d,,s,pos,T,h,n])=>{const f=new Date(T*864e5).toISOString();return `<span>${f.slice(8,10)}/${f.slice(5,7)}/${f.slice(2,4)}</span><span>${pos>0&&pos<93?pos+'º':'No acabó'} de ${n}</span><span>${esc(CORTO[h]||h)}, ${d.toLocaleString('es-ES')} m ${SUPE[s]||''}</span>`}).join('')}${v.some(x=>!CORTO[x[5]])?'<span class="mu" style="grid-column:1/-1">Las del extranjero cuentan poco en la nota: allí corre contra otros rivales.</span>':''}</div>`}
-// Lo que dice la revista A Galopar: de momento solo se enseña, no entra en la nota
+// Lo que dice la revista A Galopar
 function experto(r,c){const v=[];if(c.val)v.push(`Valor oficial <b>${coma(c.val,c.val%1?1:0)}</b>${c.dv?`, ${c.dv<0?'baja':'sube'} ${coma(Math.abs(c.dv),c.dv%1?1:0)} desde la última`:''}`);
  const p=(r.pro||[]).indexOf(+c.num);if(c.op||p>=0)v.push(`A Galopar: ${[c.op?`opción <b>${esc(c.op)}</b>`:'',p>=0?`${p+1}º de su pronóstico`:r.pro&&r.pro.length?'fuera de su pronóstico':''].filter(Boolean).join(', ')}`);
- return v.length?`<div style="margin-top:10px;font-size:13px">${v.join('<br>')}<br><span class="mu" style="font-size:13px">No entra en la nota: falta medir si acierta.</span></div>`:''}
+ if(r.ana)v.push(`Su analista: ${c.sel===1?'<b>es su elegido</b>':c.sel===2?'lo da como alternativa':'no lo nombra'}`);
+ return v.length?`<div style="margin-top:10px;font-size:13px">${v.join('<br>')}</div>`:''}
 function pronostico(){const J=jornada();
  if(!J.length){$('pro').innerHTML=Object.keys(D).length?'<div class="c"><h2>Pronóstico</h2><p class="mu">Para pronosticar una jornada, carga su programa en PDF: el de <a href="https://www.lascarreras.com/">lascarreras.com</a>, que sale la víspera, o la revista <a href="https://noticias.agalopar.com/">A Galopar</a>, que sale unos días antes.</p></div>':'';return}
  if(Object.keys(D).length&&!listo()){$('pro').innerHTML=`<div class="c mu" role="status">Calculando las notas con ${Object.keys(D).length} carreras. Tarda unos segundos, y solo la primera vez.</div>`;
@@ -158,9 +161,9 @@ function pronostico(){const J=jornada();
  if(J.every(r=>r.q===undefined))J.forEach((r,i)=>r.q=i<5);
  const prs=J.map(r=>Modelo.pronosticar(mod,Modelo.normal(r)));
  const esta=J[0].fecha+Modelo.normal(J[0]).h,otras=Object.keys(jornadas()).sort();
- let html=`<div class="c"><h2>Pronóstico del ${dia(J[0].fecha)}</h2><p>${otras.length>1?`<select id="jor" aria-label="Jornada">${otras.map(k=>`<option value="${k}" ${k===esta?'selected':''}>${dia(k.slice(0,8))}, ${HIPO[k.slice(8)]||k.slice(8)}</option>`).join('')}</select>`:HIPO[esta.slice(8)]||''}</p><p class="mu">La <b>nota</b> va de 1 a 99 y no mira las cuotas de hoy: 50 es un caballo medio de su carrera. Toca un caballo para ver de dónde sale; «cuotas anteriores» es lo que la gente confió en él en sus carreras pasadas.</p><p class="mu">Si escribes la cuota a ganador de <b>todos</b> los caballos de una carrera, las probabilidades también tienen en cuenta al público.</p></div>`;
+ let html=`<div class="c"><h2>Pronóstico del ${dia(J[0].fecha)}</h2><p>${otras.length>1?`<select id="jor" aria-label="Jornada">${otras.map(k=>`<option value="${k}" ${k===esta?'selected':''}>${dia(k.slice(0,8))}, ${HIPO[k.slice(8)]||k.slice(8)}</option>`).join('')}</select>`:HIPO[esta.slice(8)]||''}</p><p class="mu">La <b>nota</b> va de 1 a 99 y no mira las cuotas de hoy: 50 es un caballo medio de su carrera. Toca un caballo para ver de dónde sale; «cuotas anteriores» es lo que la gente confió en él en sus carreras pasadas, y «expertos», lo que opina la revista A Galopar.</p>${prs.some(x=>x&&!x.expertos)&&mod.con?'<p>Carga la revista A Galopar de esta jornada: con ella acierta más.</p>':''}<p class="mu">Si escribes la cuota a ganador de <b>todos</b> los caballos de una carrera, las probabilidades también tienen en cuenta al público.</p></div>`;
  J.forEach((r,n)=>{const x=prs[n];
-  html+=`<div class="c"><h2>${n+1}ª · ${esc(r.premio)}</h2><div class="mu">${esc(r.Hora||'')} · ${esc(r.Distancia||'?')} m · ${x?(x.tipo==='mixto'?'historial + cuotas':'solo historial'):'sin datos'}</div>${!r.Distancia||r.dudosa||r.mano?`<label class="chk">Distancia <input class="q" style="width:70px" inputmode="numeric" data-r="${r.id}" data-m="1" value="${r.Distancia||''}"> m</label>${r.mano?'':`<div class="mu">${r.Distancia?'No se lee bien en el PDF: compruébala.':'El PDF no la trae: escríbela.'}</div>`}`:''}<div class="ho ti"><span>Nota y caballo</span><span>Cuota</span><span>Corre</span></div>`;
+  html+=`<div class="c"><h2>${n+1}ª · ${esc(r.premio)}</h2><div class="mu">${esc(r.Hora||'')} · ${esc(r.Distancia||'?')} m · ${x?['historial',x.expertos?'expertos':'',x.tipo==='mixto'?'cuotas':''].filter(Boolean).join(' + '):'sin datos'}</div>${!r.Distancia||r.dudosa||r.mano?`<label class="chk">Distancia <input class="q" style="width:70px" inputmode="numeric" data-r="${r.id}" data-m="1" value="${r.Distancia||''}"> m</label>${r.mano?'':`<div class="mu">${r.Distancia?'No se lee bien en el PDF: compruébala.':'El PDF no la trae: escríbela.'}</div>`}`:''}<div class="ho ti"><span>Nota y caballo</span><span>Cuota</span><span>Corre</span></div>`;
   const orden=r.c.map((c,i)=>({c,i,k:x?x.ix.indexOf(i):-1})).sort((a,b)=>(a.k<0)-(b.k<0)||(a.k>=0?x.p[b.k]-x.p[a.k]:0)),tope=x?Math.max(...x.notas.map(n=>n.nota)):0;
   for(const {c,i,k} of orden){const id=r.id+'-'+i,ab=k>=0&&abiertos.has(id),nota=k<0?0:x.notas[k].nota,quien=`<b>${esc(c.num)} ${esc(c.caballo)}</b><br><span class="mu">${esc(jinete(c.jin))}${k>=0&&!x.ultimas[k].length?(r.c.some(z=>z.ant&&z.ant.length)?' · debutante':' · sin historial'):''}</span>`;
    html+=`<div class="ho">${k<0?`<div style="padding-left:44px;font-size:14px">${quien}</div>`:`<button class="fi" data-d="${id}" aria-expanded="${ab}"><span class="no${nota===tope?' a':''}" aria-label="Nota ${nota}">${nota}</span><span>${quien}</span></button>`}
@@ -208,15 +211,16 @@ function fiabilidad(){
   catch(x){b.textContent='No se ha podido calcular';probando=false;return}
   probando=false;fiabilidad()}}
 function todo(){pintar();pronostico();fiabilidad()}
-$('f').onchange=async e=>{let leidas=0,prox=0,crudo='',fallo='',pasadas=0;
+$('f').onchange=async e=>{let leidas=0,nuevas=0,prox=0,crudo='',fallo='',pasadas=0;
  $('msg').textContent='Leyendo…';
  for(const f of e.target.files){
-  if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){let R=[];try{R=await leerPDF(f)}catch(x){fallo='No he podido abrir el PDF. Comprueba la conexión y vuelve a elegirlo.'}
-   if(R.length){prox+=meterPrograma(R);pasadas+=R.length}else fallo=fallo||'Ese PDF no trae un programa de carreras que sepa leer.';continue}
+  if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){let R={prog:[],res:[]};try{R=await leerPDF(f)}catch(x){fallo='No he podido abrir el PDF. Comprueba la conexión y vuelve a elegirlo.'}
+   if(R.res.length){const n=Object.keys(D).length;Modelo.fundir(D,alHistorial(R.res));leidas+=R.res.length;nuevas+=Object.keys(D).length-n}
+   if(R.prog.length){prox+=meterPrograma(R.prog);pasadas+=R.prog.length}else if(!R.res.length)fallo=fallo||'Ese PDF no trae un programa de carreras que sepa leer.';continue}
   const o=await f.text();
-  if(o.startsWith('{"turf":1')){let R=null;try{R=Modelo.desempaquetar(o)}catch(x){}if(R){meter(R);R.filter(r=>Object.values(P).some(x=>x.fecha===r.f)).forEach(quitarPrograma);leidas+=R.length}crudo=crudo||'<table';continue}
+  if(o.startsWith('{"turf":1')){let R=null;try{R=Modelo.desempaquetar(o)}catch(x){}if(R){Modelo.fundir(D,alHistorial(R),true);leidas+=R.length}crudo=crudo||'<table';continue}
   const t=descodificar(o);crudo=crudo||t.slice(0,5000);const {res,prog}=leer(t);
-  for(const r of res){const n=Modelo.normal(r),v=D[r.id];if(v){n.h=v.h;n.s=v.s||n.s;n.ter=n.ter||v.ter;n.c.forEach(c=>{const a=v.c.find(z=>z.cab===c.cab);if(a)c.caj=c.caj||a.caj})}else{const v=Object.values(P).find(x=>x.id===r.id||mismos(x.fecha,nombres(x),n.f,n.c.map(c=>c.cab)));if(v)n.c.forEach(c=>{const a=v.c.find(z=>Modelo.nomC(z.caballo)===Modelo.nomC(c.cab));if(a)c.caj=parseInt(a.cajon)||0})}quitarPrograma(n);D[r.id]=n;leidas++}
+  if(res.length){Modelo.fundir(D,alHistorial(res.map(Modelo.normal)));leidas+=res.length}
   prox+=meterPrograma(prog)}
  if(leidas){mod=null;val=null}await salvar();
  $('msg').textContent=leidas||prox?[leidas?`Leídas ${leidas.toLocaleString('es-ES')} carreras corridas.`:'',prox?`Programa: ${prox} carreras por correr.`:'',fallo].join(' ').trim():fallo?fallo:pasadas?'Las carreras de ese programa ya se han corrido y están en el historial.':/<table|<!DOCTYPE/i.test(crudo)?'El archivo tiene páginas, pero ninguna con carreras.':'El archivo no contiene el código de las páginas, solo texto. Revisa el paso de Base64 del atajo y dímelo.';

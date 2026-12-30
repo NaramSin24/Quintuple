@@ -26,19 +26,23 @@ const cuerpos=s=>{s=String(s||'').toUpperCase().trim();if(!s)return null;
  return m?+m[1]+(m[2]?+('0.'+m[2]):0)+(m[3]?m[3]/m[4]:0):null};
 // Tiempo del ganador en segundos: «1'49"65»
 const segundos=s=>{const m=String(s||'').match(/(?:(\d+)\s*['’′:]\s*)?(\d{1,2})\s*(?:["”″.,:]|'')\s*(\d{1,2})/);return m?+(m[1]||0)*60+ +m[2]+ +('0.'+m[3]):0};
+// Opinión de la revista A Galopar sobre un caballo, en un número: opción (A a E), puesto en su pronóstico (1 a 4) y analista (1 elegido, 2 alternativa). 0: no se sabe
+M.opinion=(op,pr,sel)=>1+('ABCDE'.indexOf(op||'?')+1)*15+(pr>0&&pr<5?pr:0)*3+(sel||0);
+M.deOpinion=e=>e?{op:' ABCDE'[Math.floor((e-1)/15)],pr:Math.floor((e-1)%15/3),sel:(e-1)%3}:null;
 M.normal=function(r){
- // la web de la Zarzuela también trae Dos Hermanas: el premio empieza por un número y no hay dividendos
- const dh=/^PREMIO\s+\d+[\s.]/.test(r.premio||'')&&!r.c.some(x=>x.div>0),p=(r.Pista||'')[0]||'',h=r.hip&&r.hip!=='?'?r.hip:dh?'D':'Z';
+ // la web de la Zarzuela también trae Dos Hermanas: sus resultados salen sin dividendos y el premio suele empezar por un número
+ const dh=!r.c.some(x=>x.div>0)&&(/^PREMIO\s+\d+[\s.]/.test(r.premio||'')||r.c.some(x=>x.pos>0)),p=(r.Pista||'')[0]||'',h=r.hip&&r.hip!=='?'?r.hip:dh?'D':'Z';
  return {id:String(r.id),f:r.fecha,h,s:p==='A'&&h==='Z'?'F':p,ter:r.ter||'',d:metros(r.Distancia),w:segundos(r.Tiempo),n:String(r.premio||'').replace(/^PREMIO\s+(\d+[\s.]+)?(PREMIO\s+)?/,''),hora:r.Hora||'',
-  c:r.c.map(x=>{const [kg,kr]=kilos(x);return {pos:x.pos||0,num:x.num||'',cab:x.caballo,kg,kr,ed:parseInt(x.edad)||0,cu:cuerpos(x.dist),div:x.div||0,prop:x.prop||'',prep:x.prep||'',jin:String(x.jin||'').replace(/\([^)]*\)?/g,'').trim(),caj:parseInt(x.cajon)||0,ult:x.ult||'',ant:x.ant,fuera:x.fuera}})}};
+  c:r.c.map(x=>{const [kg,kr]=kilos(x);return {pos:x.pos||0,num:x.num||'',cab:x.caballo,kg,kr,ed:parseInt(x.edad)||0,cu:cuerpos(x.dist),div:x.div||0,prop:x.prop||'',prep:x.prep||'',jin:String(x.jin||'').replace(/\([^)]*\)?/g,'').trim(),caj:parseInt(x.cajon)||0,ult:x.ult||'',ant:x.ant,fuera:x.fuera,val:x.val||0,exp:x.op||r.pro&&r.pro.length?M.opinion(x.op,(r.pro||[]).indexOf(+x.num)+1,x.sel):0}})}};
 Object.assign(M,{nomC,nomP,kilos,cuerpos,segundos});
 
+const cola=v=>{let n=v.length;while(n&&!v[n-1])n--;return v.slice(0,n)};
 // ---- Formato compacto, para guardar miles de carreras y pasarlas del Mac al teléfono: los nombres van una sola vez
 M.empaquetar=function(carreras){const N=[''],I=new Map([['',0]]),i=s=>{s=s||'';let k=I.get(s);if(k===undefined){I.set(s,k=N.length);N.push(s)}return k},red=v=>v===null||v===undefined?null:Math.round(v*100)/100;
- const r=carreras.map(r=>[r.id,r.f,r.h,r.s,i(r.ter),r.d,r.w,r.n,r.hora,r.c.map(x=>[x.pos,i(x.cab),x.kg,x.kr,x.ed,red(x.cu),x.div,i(x.prop),i(x.prep),i(x.jin),x.caj])]);
+ const r=carreras.map(r=>[r.id,r.f,r.h,r.s,i(r.ter),r.d,r.w,r.n,r.hora,r.c.map(x=>[x.pos,i(x.cab),x.kg,x.kr,x.ed,red(x.cu),x.div,i(x.prop),i(x.prep),i(x.jin),...cola([x.caj||0,x.exp||0,x.val||0,x.m1||0,x.m4||0])])]);
  return JSON.stringify({turf:1,N,r})};
 M.desempaquetar=function(t){const o=typeof t==='string'?JSON.parse(t):t;if(!o||o.turf!==1)return null;const N=o.N;
- return o.r.map(([id,f,h,s,ter,d,w,n,hora,c])=>({id,f,h,s,ter:N[ter],d,w,n,hora,c:c.map(x=>({pos:x[0],num:'',cab:N[x[1]],kg:x[2],kr:x[3],ed:x[4],cu:x[5],div:x[6],prop:N[x[7]],prep:N[x[8]],jin:N[x[9]],caj:x[10]}))}))};
+ return o.r.map(([id,f,h,s,ter,d,w,n,hora,c])=>({id,f,h,s,ter:N[ter],d,w,n,hora,c:c.map(x=>({pos:x[0],num:'',cab:N[x[1]],kg:x[2],kr:x[3],ed:x[4],cu:x[5],div:x[6],prop:N[x[7]],prep:N[x[8]],jin:N[x[9]],caj:x[10]||0,exp:x[11]||0,val:x[12]||0,m1:x[13]||0,m4:x[14]||0}))}))};
 
 const corren=r=>r.c.filter(x=>acabo(x.pos)||x.div>0); // sin los retirados
 const crono=r=>r.w&&r.d&&r.d/r.w>11&&r.d/r.w<20?r.w:0;M.crono=crono;
@@ -69,10 +73,12 @@ M.GRUPOS={
  'Descanso':['ldes','fresco','largo','nrec','exper'],
  'Hipódromo':['local','viene'],
  'Cajón':['cajHC','cajHL','cajFC','cajFL'],
- 'Terreno':['terr']};
-const V3=Object.values(M.GRUPOS).flat();
+ 'Terreno':['terr'],
+ 'Expertos':['xop','xpr','xs1','xs2']};
+// V3: todas. SX: las mismas sin los expertos, para las carreras de las que no hay revista
+const V3=Object.values(M.GRUPOS).flat(),SX=V3.filter(k=>!M.GRUPOS['Expertos'].includes(k));
 const V2='tg tt forma2 reg2 deb largo cerca jg jt pg pt peso edad elo cniv pista cdist pareja cjin'.split(' ');
-const TODAS=[...new Set([...V3,...V2])],IX=l=>l.map(k=>{const i=TODAS.indexOf(k);if(i<0)throw k;return i});Object.assign(M,{V3,V2,TODAS,IX});
+const TODAS=[...new Set([...V3,...V2])],IX=l=>l.map(k=>{const i=TODAS.indexOf(k);if(i<0)throw k;return i});Object.assign(M,{V3,SX,V2,TODAS,IX});
 
 // Añade a un caballo las carreras que trae el programa y no están en el historial (otros hipódromos o el extranjero).
 // En el extranjero solo cuenta a medias el buen puesto: allí los rivales son otros y no hay datos para medirlo.
@@ -99,7 +105,7 @@ M.variables=function(E,r,l){
   for(const q of c.obs){if(q.y===null)continue;const v=q.r.I-q.y,e=v-c.a,w=2**((q.r.T-T)/O.H);nm++;ultv=v;ultimas.push(v);
    const ws=w*Math.exp(-Math.abs(q.r.dist-dist)/O.simD)*(q.r.sup===sup?1:O.simS)*(q.r.h===r.h?1:O.simH);sw+=ws;sv+=ws*e;tw+=w*q.r.ter*q.r.ter;tv+=w*q.r.ter*e}
   const desc=c.n?T-c.ult:0,no=c.obs.length,uq=c.uq;
-  const otro=c.jk&&c.jk!==jk?ficha(E.jin,c.jk):null,podJ=(f,k)=>tasa(f.T*k,f.W*k,.3,15),caj=x.caj&&n>1?(Math.min(x.caj,n)-1)/(n-1)-.5:0,corta=dist<=1400,hl=c.H[r.h]||0;
+  const otro=c.jk&&c.jk!==jk?ficha(E.jin,c.jk):null,podJ=(f,k)=>tasa(f.T*k,f.W*k,.3,15),xp=M.deOpinion(x.exp),caj=x.caj&&n>1?(Math.min(x.caj,n)-1)/(n-1)-.5:0,corta=dist<=1400,hl=c.H[r.h]||0;
   const v={
    valor:c.a,ultv:nm?ultv-c.a:0,mejv:nm?Math.max(...ultimas.slice(-4))-c.a:0,sinv:nm?0:1,
    dt:tasa(c.T*fc,c.W*fc,.33,3),ds:ult.length?media(ult,2):(c.S*fc+1)/(c.W*fc+2)-.5,forma:media(ult.length?ult.slice(0,3):c.u,2),elo:(c.elo-elom)/100,cniv:c.r.length?(med(c.r)-elom)/100:0,
@@ -113,6 +119,7 @@ M.variables=function(E,r,l){
    local:c.n?hl/(c.n+1):.5,viene:c.n&&c.hu&&c.hu!==r.h?1:0,
    cajHC:sup==='H'&&corta?caj:0,cajHL:sup==='H'&&!corta?caj:0,cajFC:sup==='F'&&corta?caj:0,cajFL:sup==='F'&&!corta?caj:0,
    terr:ter*tv/(tw+2),
+   xop:xp&&xp.op!==' '?2-'ABCDE'.indexOf(xp.op):0,xpr:xp&&xp.pr?5-xp.pr:0,xs1:xp&&xp.sel===1?1:0,xs2:xp&&xp.sel===2?1:0,
    tg:tasa(c.g,c.n,.11,5),tt:tasa(c.t,c.n,.33,5),forma2:media(ult.length?ult.slice(-3):c.u,2),reg2:media(ult.length?ult:c.d.map(z=>z[1]),3),deb:c.n||ult.length?0:1,
    jg:tasa(j.g,j.n,.11,20),jt:tasa(j.t,j.n,.33,20),pg:tasa(p.g,p.n,.11,20),pt:tasa(p.t,p.n,.33,20)};
   return Float64Array.from(TODAS,k=>v[k])})};
@@ -133,7 +140,7 @@ M.anotar=function(E,r){
  const R={T,dist,sup,h:r.h,ter:terreno(r.ter),ok:!!t,z:t?1000*Math.log(t):0,sd:r.h+sup+dist,ds:r.h+sup+r.f,su:r.h+sup,x:Math.log(dist||1),obs:[],I:0,J:0,M:0};E.R.push(R);
  l.forEach((x,i)=>{const s=acabo(x.pos)?Math.max(0,1-(x.pos-1)/(n-1)):0,g=x.pos===1?1:0,t3=acabo(x.pos)&&x.pos<=3?1:0,c=C[i],jk=nomP(x.jin),kr=x.kr;
   if(x.prop)c.prop=nomP(x.prop);if(x.ed)c.nac=a-x.ed;
-  for(const [f,h] of [[c,O.H],[ficha(E.jin,jk),O.HJ],[ficha(E.prep,nomP(x.prep)),O.HJ],[ficha(E.prop,c.prop),O.HJ]]){const k=cae(f,T,h);
+  for(const [f,h] of [[c,O.H],[jk&&ficha(E.jin,jk),O.HJ],[x.prep&&ficha(E.prep,nomP(x.prep)),O.HJ],[c.prop&&ficha(E.prop,c.prop),O.HJ]]){if(!f)continue;const k=cae(f,T,h);
    f.n++;f.g+=g;f.t+=t3;f.W=f.W*k+1;f.G=f.G*k+g;f.T=f.T*k+t3;f.S=f.S*k+s;f.WQ*=k;f.GQ*=k;f.Q*=k;f.L*=k;if(q){f.WQ++;f.GQ+=g;f.Q+=q[i];f.L+=Math.log(q[i]*n)}f.dn=T}
   const o={r:R,c,y:y[i],lq:q?Math.log(q[i]):null};R.obs.push(o);c.obs.push(o);if(q)c.uq=o;
   c.elo+=delta[i];c.ult=T;c.u=[...c.u,s].slice(-3);c.d.push([dist,s,sup,x.pos,T,r.h,n]);c.r=[...c.r,nivel].slice(-3);if(kr)c.kg=c.kg?c.kg*.6+kr*.4:kr;
@@ -168,7 +175,7 @@ M.preparar=function(carreras,filas=true){
  const fechas=Object.keys(porDia).sort();
  fechas.forEach((f,dia)=>{const hoy=porDia[f].sort((a,b)=>a.id<b.id?-1:1);
   if(filas)for(const r of hoy){const l=corren(r),orden=[1,2,3].map(p=>l.findIndex(x=>x.pos===p));
-   if(l.length>1&&l.length<31&&orden[0]>=0)F.push({dia,id:r.id,fecha:f,h:r.h,X:M.variables(E,r,l),q:publico(l),orden,con:l.map(x=>x.div>0),S:suma(l.map(x=>x.div>0?1/x.div:0))})}
+   if(l.length>1&&l.length<31&&orden[0]>=0)F.push({dia,id:r.id,fecha:f,h:r.h,rev:l.filter(x=>x.exp).length>=l.length/2,X:M.variables(E,r,l),q:publico(l),orden,con:l.map(x=>x.div>0),S:suma(l.map(x=>x.div>0?1/x.div:0))})}
   for(const r of hoy)M.anotar(E,r);
   if(filas)M.marcas(E,diaN(f),3)});
  if(fechas.length)M.marcas(E,diaN(fechas[fechas.length-1]),filas?15:60);
@@ -272,44 +279,51 @@ M.dinero=function(test,u,g){
   favorito:total(jugar(f=>[f.q.indexOf(Math.max(...f.q))])),todos:total(jugar(f=>f.q.map((_,k)=>k)))}};
 const quemar=fechas=>Math.min(12,Math.floor(fechas.length*.2));
 
+// Notas hechas sin mirar: con expertos donde hay revista y sin ellos donde no
+const dosModelos=(ut,desde,tramos,quita=[])=>{const f=l=>porTramos(ut,IX(l.filter(k=>!quita.includes(k))),desde,tramos,O.LAM),S=f(SX),hay=ut.some(x=>x.rev);if(!hay)return S;const C=f(V3);for(const k of S.keys())if(k.rev)S.set(k,C.get(k));return S};
+// Reparto entre nota y cuotas, aparte para cada caso
+const mezclas=pares=>{const c=pares.filter(([f])=>f.rev),s=pares.filter(([f])=>!f.rev),t=mezclar(pares);return {con:c.length<120?t:mezclar(c),sin:s.length<120?t:mezclar(s)}};
+const cual=(g,f)=>f.rev?g.con:g.sin;
+
 // Prueba hacia delante: el último 40 % de las jornadas con dividendos se pronostica solo con lo anterior
 M.validar=async function(carreras,presupuesto,avisa=()=>{}){
- const pasos=8;let paso=0;const respira=async()=>{avisa(++paso,pasos);await new Promise(r=>setTimeout(r,20))},TR=8,cols=IX(V3);
+ const vacio=(f,n)=>!f.some(x=>M.GRUPOS[n].some(k=>{const c=TODAS.indexOf(k);return x.X.some(v=>v[c]!==x.X[0][c])}));
+ let pasos=9,paso=0;const respira=async()=>{avisa(++paso,pasos);await new Promise(r=>setTimeout(r,20))},TR=8;
  await respira();const {filas,fechas}=M.preparar(carreras),quema=quemar(fechas),ut=filas.filter(f=>f.dia>=quema),ds=[...new Set(ut.filter(f=>f.q).map(f=>f.dia))];
- if(ut.length<80||ds.length<15)return null;
+ if(ut.length<80||ds.length<15)return null;const grupos=M.PROBAR.filter(n=>!vacio(ut,n));pasos=3+grupos.length;
  const ini=ds[Math.floor(ds.length*.6)],test=ut.filter(f=>f.q&&f.dia>=ini);
- const R={n:test.length,desde:fechas[ini],hasta:fechas[ds[ds.length-1]],jornadas:0,azar:med(test.map(f=>Math.log(f.q.length)))};
- await respira();const U3=porTramos(ut,cols,ini,TR,O.LAM);
- await respira();const Ua=porTramos(ut.filter(f=>f.dia<ini),cols,ds[Math.floor(ds.length*.25)],6,O.LAM);
+ const R={n:test.length,rev:test.filter(f=>f.rev).length,desde:fechas[ini],hasta:fechas[ds[ds.length-1]],jornadas:0,azar:med(test.map(f=>Math.log(f.q.length)))};
+ await respira();const U3=dosModelos(ut,ini,TR);
+ await respira();const Ua=dosModelos(ut.filter(f=>f.dia<ini),ds[Math.floor(ds.length*.25)],6);
  const previos=[...Ua],P={publico:[],historial:[],mixto:[]},Gs=new Map(),Ls=new Map();
- for(const [a,z] of cortes(test,ini,TR)){const g=mezclar(previos),lam={},hoy=test.filter(f=>f.dia>=a&&f.dia<z);
-  for(const t in P)lam[t]=lambdas(previos.map(([f,u])=>[f,probs[t](f,u,g)]));
-  for(const f of hoy){const u=U3.get(f);Gs.set(f,g);Ls.set(f,lam);for(const t in P)P[t].push(probs[t](f,u,g))}
+ for(const [a,z] of cortes(test,ini,TR)){const G=mezclas(previos),lam={},hoy=test.filter(f=>f.dia>=a&&f.dia<z);
+  for(const t in P)lam[t]=lambdas(previos.map(([f,u])=>[f,probs[t](f,u,cual(G,f))]));
+  for(const f of hoy){const u=U3.get(f),g=cual(G,f);Gs.set(f,g);Ls.set(f,lam);for(const t in P)P[t].push(probs[t](f,u,g))}
   for(const f of hoy)previos.push([f,U3.get(f)])}
  const e={};for(const t in P){e[t]=test.map((f,i)=>-Math.log(P[t][i][f.orden[0]]+1e-12));R[t]={ll:med(e[t]),ac:med(P[t].map((p,i)=>p[test[i].orden[0]]>=Math.max(...p)-1e-12?1:0)),q:0}}
- const dia={};test.forEach((f,i)=>(dia[f.dia]=dia[f.dia]||[]).push(i));
+ const dia={};test.forEach((f,i)=>(dia[f.dia+f.h]=dia[f.dia+f.h]||[]).push(i));
  for(const d in dia){const h=dia[d].slice(0,5);if(h.length<5||h.some(i=>test[i].orden[1]<0))continue;R.jornadas++;
   for(const t in P){const c=M.quintuple(h.map(i=>P[t][i]),Ls.get(test[h[4]])[t],presupuesto);
    if(c&&h.slice(0,4).every((i,k)=>c.gan[k].includes(test[i].orden[0]))&&c.primero.includes(test[h[4]].orden[0])&&c.segundo.includes(test[h[4]].orden[1]))R[t].q++}}
  const z=azar(12345),intervalo=(a,b)=>{const v=a.map((x,i)=>x-b[i]),m=[];for(let k=0;k<2000;k++){let s=0;for(let i=0;i<v.length;i++)s+=v[Math.floor(z()*v.length)];m.push(s/v.length)}m.sort((x,y)=>x-y);return [m[50],m[1949]]};
  for(const t of ['historial','mixto'])R[t].mejora=intervalo(e.publico,e[t]);
  R.dinero=M.dinero(test,test.map(f=>U3.get(f)),test.map(f=>Gs.get(f)));
- // Qué aporta cada grupo: cuánto empeora el modelo si se quita
+ // Qué aporta cada grupo: cuánto empeora el modelo sin cuotas si se quita
  R.aporta=[];
- for(const n of M.PROBAR){await respira();const u=porTramos(ut,IX(V3.filter(k=>!M.GRUPOS[n].includes(k))),ini,TR,O.LAM);
+ for(const n of grupos){await respira();const u=dosModelos(ut,ini,TR,M.GRUPOS[n]);
   const x=test.map(f=>-Math.log(probs.historial(f,u.get(f),Gs.get(f))[f.orden[0]]+1e-12));R.aporta.push({n,dif:med(x)-R.historial.ll,ic:intervalo(x,e.historial)})}
  return R};
-M.PROBAR=['Velocidad','Cuotas anteriores','Hipódromo','Cajón','Terreno'];
+M.PROBAR=['Expertos','Velocidad','Cuotas anteriores','Hipódromo','Cajón','Terreno'];
 
-// Ajusta el modelo con todo el historial. Devuelve solo números, para poder guardarlo y no repetirlo al abrir
+// Ajusta el modelo con todo el historial, con expertos y sin ellos. Devuelve solo números, para poder guardarlo y no repetirlo al abrir
 M.aprender=function(carreras){
- const {filas,fechas}=M.preparar(carreras),ut=filas.filter(f=>f.dia>=quemar(fechas)),cols=IX(V3),con=ut.filter(f=>f.q);if(!con.length)return null;
- const esc=escala(ut,cols),ds=[...new Set(con.map(f=>f.dia))];
- const pares=[...porTramos(ut,cols,ds[Math.floor(ds.length*.25)],8,O.LAM)],g=mezclar(pares);
- const beta=ajustar(ut.map(f=>matriz(f,cols,esc)),cols.map(()=>0),cols.map(()=>O.LAM));
- let s=0,n=0;for(const f of con){for(const v of puntos(f.X,cols,esc,beta))s+=v*v;n+=f.X.length-1}
- return {v:M.VERSION,clave:M.clave(carreras),esc:[...esc],beta:[...beta],...g,sd:Math.sqrt(s/n)||1,n:ut.length,
-  lam:{historial:lambdas(pares.map(([f,u])=>[f,probs.historial(f,u,g)])),mixto:lambdas(pares.map(([f,u])=>[f,probs.mixto(f,u,g)]))}}};
+ const {filas,fechas}=M.preparar(carreras),ut=filas.filter(f=>f.dia>=quemar(fechas)),con=ut.filter(f=>f.q);if(!con.length)return null;
+ const ds=[...new Set(con.map(f=>f.dia))],desde=ds[Math.floor(ds.length*.25)];
+ const hacer=(vars,vale)=>{const cols=IX(vars),esc=escala(ut,cols),pares=[...porTramos(ut,cols,desde,8,O.LAM)].filter(([f])=>vale(f)),g=mezclar(pares);
+  const beta=ajustar(ut.map(f=>matriz(f,cols,esc)),cols.map(()=>0),cols.map(()=>O.LAM));
+  let s=0,n=0;for(const f of con.filter(vale)){for(const v of puntos(f.X,cols,esc,beta))s+=v*v;n+=f.X.length-1}
+  return {esc:[...esc],beta:[...beta],...g,sd:Math.sqrt(s/n)||1,lam:{historial:lambdas(pares.map(([f,u])=>[f,probs.historial(f,u,g)])),mixto:lambdas(pares.map(([f,u])=>[f,probs.mixto(f,u,g)]))}}};
+ return {v:M.VERSION,clave:M.clave(carreras),n:ut.length,sin:hacer(SX,()=>true),con:con.filter(f=>f.rev).length<150?null:hacer(V3,f=>f.rev)}};
 M.clave=c=>{let s=0;for(const r of c){let k=+r.f+r.c.length;for(let i=0;i<r.id.length;i++)k=(k*31+r.id.charCodeAt(i))%1000000007;s=(s+k)%1000000007}return M.VERSION+'-'+c.length+'-'+s};
 M.entrenar=function(carreras,guardado){
  const a=guardado&&guardado.clave===M.clave(carreras)?guardado:M.aprender(carreras);
@@ -324,14 +338,34 @@ M.cercano=function(t,s){const k=nomP(s),f=t.get(k);if(!k||f&&f.n)return s;const 
 // Pronóstico y nota de una carrera del programa. Usa las cuotas solo si están todas
 M.pronosticar=function(mod,r){
  const ix=r.c.map((_,i)=>i).filter(i=>!r.c[i].fuera),l=ix.map(i=>({...r.c[i],jin:M.cercano(mod.E.jin,r.c[i].jin),prep:M.cercano(mod.E.prep,r.c[i].prep),prop:(mod.E.prop.get(nomP(r.c[i].prop))||{}).n?r.c[i].prop:''}));if(l.length<2)return null;
- const t=l.every(x=>x.div>1)?'mixto':'historial',X=M.variables(mod.E,r,l),cols=IX(V3),u=puntos(X,cols,mod.esc,mod.beta);
- const p=probs[t]({q:publico(l)},u,mod);
+ const expertos=!!mod.con&&l.filter(x=>x.exp).length>=l.length/2,A=expertos?mod.con:mod.sin,vars=expertos?V3:SX,cols=IX(vars);
+ const t=l.every(x=>x.div>1)?'mixto':'historial',X=M.variables(mod.E,r,l),u=puntos(X,cols,A.esc,A.beta),p=probs[t]({q:publico(l)},u,A);
  // Nota: 50 es un participante medio de su carrera y 12 puntos, una desviación típica. Los grupos suman la diferencia
- const f=12/mod.sd,G=Object.keys(M.GRUPOS),parte=G.map(g=>{const c=M.GRUPOS[g].map(k=>V3.indexOf(k)),v=X.map(x=>suma(c.map(k=>x[cols[k]]/mod.esc[k]*mod.beta[k]))),m=med(v);return v.map(y=>f*(y-m))});
+ const f=12/A.sd,G=Object.keys(M.GRUPOS).filter(g=>vars.includes(M.GRUPOS[g][0])),parte=G.map(g=>{const c=M.GRUPOS[g].map(k=>vars.indexOf(k)),v=X.map(x=>suma(c.map(k=>x[cols[k]]/A.esc[k]*A.beta[k]))),m=med(v);return v.map(y=>f*(y-m))});
  const notas=l.map((_,i)=>{const e=parte.map(v=>v[i]),b=e.map(Math.floor),t=Math.round(50+suma(e));
   // se redondea de forma que las partes sumen justo la nota
   e.map((v,k)=>[v-b[k],k]).sort((x,y)=>y[0]-x[0]).slice(0,Math.max(0,t-50-suma(b))).forEach(([,k])=>b[k]++);
   return {nota:Math.min(99,Math.max(1,t)),partes:G.map((g,k)=>[g,b[k]])}});
- return {ix,lista:l,tipo:t,lam:mod.lam[t],p,notas,pos:M.posiciones(p,mod.lam[t]),ultimas:l.map(x=>M.completar(caballo(mod.E,x,diaN(r.f),+r.f.slice(0,4)),x.ant).d.slice(-5).reverse())}};
+ return {ix,lista:l,tipo:t,expertos,lam:A.lam[t],p,notas,pos:M.posiciones(p,A.lam[t]),ultimas:l.map(x=>M.completar(caballo(mod.E,x,diaN(r.f),+r.f.slice(0,4)),x.ant).d.slice(-5).reverse())}};
+
+// ---- Una misma carrera puede llegar de varias fuentes: la web de la Zarzuela, la revista y el archivo del Mac
+const conjunto=r=>new Set(r.c.map(c=>nomC(c.cab)));
+M.misma=(a,b)=>{const A=conjunto(a),B=conjunto(b),m=Math.min(A.size,B.size);let k=0;for(const n of A)if(B.has(n))k++;return k>=3&&Math.abs(diaN(a.f)-diaN(b.f))<=1&&(a.d===b.d&&k>=.6*m||k>=.8*m&&Math.abs(A.size-B.size)<=2)};
+// Añade carreras a D (por id). Si ya está, se completan una con otra: los nombres salen de la web de la Zarzuela;
+// el hipódromo y la pista, de la revista. Con archivo=true (el del Mac, ya completo) manda lo nuevo
+M.fundir=function(D,nuevas,archivo){
+ const por=new Map(),mete=r=>{D[r.id]=r;if(!por.has(r.f))por.set(r.f,[]);por.get(r.f).push(r)},saca=r=>{const L=por.get(r.f);L.splice(L.indexOf(r),1);delete D[r.id]};Object.values(D).forEach(mete);
+ const sig=(f,n)=>{const d=new Date((diaN(f)+n)*864e5).toISOString();return d.slice(0,4)+d.slice(5,7)+d.slice(8,10)},web=x=>x.id[0]!=='A';let gente=null;
+ for(const r of nuevas){const v=D[r.id]||[r.f,sig(r.f,-1),sig(r.f,1)].flatMap(f=>por.get(f)||[]).find(x=>M.misma(x,r));
+  if(!v){if(!web(r)&&!archivo){ // nombres de la revista: se pasan a los ya conocidos
+     if(!gente){gente={jin:new Map(),prep:new Map()};for(const x of Object.values(D))for(const c of x.c)for(const k in gente){const n=nomP(c[k]);if(n)gente[k].set(n,{n:1})}}
+     for(const c of r.c)for(const k in gente)c[k]=M.cercano(gente[k],c[k])}
+   mete(r);continue}
+  const a=archivo||v.id===r.id?r:web(v)||!web(r)?v:r,b=a===v?r:v,con=a.c.some(c=>c.div>0);
+  if(!archivo){const h=v.id===r.id?v:[a,b].find(x=>!web(x));if(h&&h.h!=='?'){a.h=h.h;a.s=h.s||a.s}}
+  for(const k of ['ter','w','hora','s'])a[k]=a[k]||b[k];
+  for(const c of a.c){const y=b.c.find(z=>nomC(z.cab)===nomC(c.cab));if(!y)continue;for(const k of ['caj','val','exp','m1','m4','ed'])c[k]=c[k]||y[k]||0;if(!con)c.div=y.div;if(c.cu===null||c.cu===undefined)c.cu=y.cu}
+  if(a!==v){saca(v);mete(a)}}
+ return D};
 Object.assign(M,{lambdas,quemar,escala,matriz,ajustar,puntos,cortes,porTramos,mezclar,probs,softmax,corren,publico,diaN,med,suma});
 })(typeof module!=='undefined'?module.exports:(window.Modelo={}));
