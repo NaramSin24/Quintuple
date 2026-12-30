@@ -58,16 +58,17 @@ M.actuaciones=function(lineas){const R=[];let r=null;
   r.c.push({pos:/^\d+$/.test(fm[1])?+fm[1]:97,cu:fm[2]||'',cab:nm[1].trim(),jin:jm?jm[1].replace(/,\s*$/,''):res,kr:jm?num(jm[2]):0,val:va&&va.s!=='?'?num(va.s):0,div:di&&di.s!=='?'?num(di.s):0})}
  cierra();return R};
 // «Resultados técnicos»: una tabla por carrera
-M.tecnicos=function(I,est){const T=I.find(i=>/\(\d\d-\d\d-\d\d\)/.test(i.s)&&/TERRENO/i.test(junta(I.filter(z=>Math.abs(z.y-i.y)<2))));if(T){est.tf=fecha(T.s);est.th=hip(T.s)}
- const cab=I.filter(i=>i.s==='CABALLO'&&I.some(z=>z.s==='LLE'&&Math.abs(z.y-i.y)<2)).sort((a,b)=>a.y-b.y);if(!cab.length||!est.tf)return [];
- return cab.map((z,k)=>{const y1=z.y,y2=cab[k+1]?cab[k+1].y-40:1e9,ar=I.filter(i=>i.y<y1-3&&i.y>y1-42),tit=ar.find(i=>/^PREMIO/i.test(i.s)&&i.y<y1-30),met=ar.find(i=>/METROS/i.test(i.s)),reloj=ar.filter(i=>i.x>480&&/[’']/.test(i.s)).sort((a,b)=>a.x-b.x)[0],ter=I.filter(i=>/TERRENO/i.test(i.s)&&i.y<y1).sort((a,b)=>b.y-a.y)[0];
+// Una página puede llevar el final de una jornada y el principio de otra: a cada carrera le toca la cabecera que tenga encima
+M.tecnicos=function(I,est){const T=I.filter(i=>/\(\d\d-\d\d-\d\d\)/.test(i.s)&&i.h>6.5&&/TERRENO|PISTA|HIERBA|ARENA|FIBRA/i.test(junta(I.filter(z=>Math.abs(z.y-i.y)<3)))).sort((a,b)=>a.y-b.y),antes={f:est.tf,h:est.th,t:est.tt},pon=t=>({f:fecha(t.s),h:hip(t.s),t:junta(I.filter(z=>Math.abs(z.y-t.y)<3&&/TERRENO|HIERBA|ARENA|FIBRA/i.test(z.s)))});
+ const cab=I.filter(i=>i.s==='CABALLO'&&I.some(z=>z.s==='LLE'&&Math.abs(z.y-i.y)<2)).sort((a,b)=>a.y-b.y);const fin=()=>{if(T.length){const u=pon(T[T.length-1]);est.tf=u.f;est.th=u.h;est.tt=u.t}};if(!cab.length||!T.length&&!antes.f){fin();return []}
+ const out=cab.map((z,k)=>{const y1=z.y,de=T.filter(t=>t.y<y1),J=de.length?pon(de[de.length-1]):antes,y2=cab[k+1]?cab[k+1].y-40:1e9,ar=I.filter(i=>i.y<y1-3&&i.y>y1-42),tit=ar.find(i=>/^PREMIO/i.test(i.s)&&i.y<y1-30),met=ar.find(i=>/METROS/i.test(i.s)),reloj=ar.filter(i=>i.x>480&&/[’']/.test(i.s)).sort((a,b)=>a.x-b.x)[0],sx=ar.find(i=>/^(HIERBA|ARENA|FIBRA)/i.test(i.s));
   const H=I.filter(i=>Math.abs(i.y-y1)<2),X=n=>{const h=H.find(i=>i.s===n);return h?h.x+h.w/2:-99},cx={ant:X('ANT'),m:X('1000'),q:X('400'),lle:X('LLE'),kg:X('KG'),jin:X('JINETE'),prep:X('PREPARADOR'),prop:X('CUADRA'),cu:X('DIST'),div:X('DIV'),val:X('VAL'),caj:X('CS')};
-  const su=suelo(ter?ter.s:''),r={ref:(ar.find(i=>/^\d{1,3}$/.test(i.s)&&i.x<75)||{s:''}).s,f:est.tf,h:est.th,k:parseInt((ar.find(i=>/^\d+ª$/.test(i.s))||{s:'0'}).s),n:tit?tit.s:'',d:met?num(met.s):0,...su,w:reloj?tiempo(reloj.s):0,c:[]};
+  const su=suelo((sx?sx.s+' ':'')+(J.t||'')),r={ref:(ar.find(i=>/^\d{1,3}$/.test(i.s)&&i.x<75)||{s:''}).s,f:J.f,h:J.h,k:parseInt((ar.find(i=>/^\d+ª$/.test(i.s))||{s:'0'}).s),n:tit?tit.s:'',d:met?num(met.s):0,...su,w:reloj?tiempo(reloj.s):0,c:[]};
   const F=[];for(const i of I.filter(i=>i.y>y1+4&&i.y<y2).sort((a,b)=>a.y-b.y)){const u=F[F.length-1];if(u&&Math.abs(u.y-i.y)<2)u.v.push(i);else F.push({y:i.y,v:[i]})}
   for(const {v} of F){const pos=v.find(i=>Math.abs(i.x+i.w/2-cx.lle)<8),nom=v.filter(i=>i.x>cx.lle+10&&i.x<cx.kg-9);if(/CRIADOR/.test(v.map(i=>i.s).join(' ')))break;if(!pos||!nom.length||!/^\d+$|^[A-Z]/.test(pos.s))continue;
    const en=(a,b)=>junta(v.filter(i=>i.x>=a&&i.x<b)),cen=(c,d=9)=>(v.find(i=>Math.abs(i.x+i.w/2-c)<d)||{s:''}).s;
    r.c.push({pos:/^\d+$/.test(pos.s)?+pos.s:97,cab:junta(nom).replace(/\s*(\(\d+\.?\)\s*)+$/,''),kr:num(cen(cx.kg)),jin:en(cx.kg+9,cx.prep-25),prep:en(cx.prep-25,cx.prop-24),prop:en(cx.prop-24,cx.cu-14),cu:en(cx.cu-14,cx.div-10),div:num(cen(cx.div,9)),val:num(cen(cx.val,8)),caj:+(cen(cx.caj,6).match(/\d+/)||[0])[0],m1000:+cen(cx.m,6)||0,m400:+cen(cx.q,6)||0})}
-  return r}).filter(r=>r.c.length)};
+  return r}).filter(r=>r.c.length&&r.f);fin();return out};
 // Lee la revista entera: programas, resultados técnicos y últimas actuaciones. paginas: los trozos de texto de cada una
 M.deTrozos=function(paginas){const est={},prog=[],tec=[],lin=[],ana=[];
  for(const I of paginas){const t=I.map(i=>i.s).join(' ');
