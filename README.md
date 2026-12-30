@@ -1,6 +1,6 @@
 # Quíntuple
 
-Pronósticos de Quíntuple Plus para los hipódromos españoles (`index.html` + `modelo.js`): nota de cada caballo con su desglose (velocidad, resultados, jinete, entrenador, peso, edad, distancia y pista, descanso y opinión de los expertos), probabilidades de 1º, 2º y 3º, combinación según presupuesto y prueba hacia delante contra los dividendos del público. Los archivos se leen en tu dispositivo y no se envían a ningún sitio.
+Pronósticos de Quíntuple Plus para los hipódromos españoles (`index.html` + `modelo.js`): nota de cada caballo con su desglose (velocidad, resultados, jinete, entrenador, peso, edad, distancia y pista, descanso y opinión de los expertos), probabilidades de 1º, 2º y 3º, combinación según presupuesto prueba hacia delante contra los dividendos del público y marcador (`registro.js`), que guarda cada pronóstico antes de la carrera y lo compara con el resultado. Los archivos se leen en tu dispositivo y no se envían a ningún sitio.
 
 Qué se puede cargar:
 
@@ -13,4 +13,4 @@ Qué se puede cargar:
 
 Aquí solo va el programa: **no subas carreras, revistas ni programas** (el `.gitignore` lo evita si se usa git).
 
-Al publicar una versión nueva, sube a la vez `VERSION` en `index.html`, el texto «Versión N» y el `?v=N` de los `.js` (la 4 es 40): así salta el aviso de actualización. Si cambia cómo se calculan las notas, sube también `VERSION` en `modelo.js`, para que se recalculen.
+Al publicar una versión nueva, sube a la vez `VERSION` en `index.html`, el texto «Versión N» y el `?v=N` de los `.js` (la 4.1 es 41): así salta el aviso de actualización. Si cambia cómo se calculan las notas, sube también `VERSION` en `modelo.js`, para que se recalculen.

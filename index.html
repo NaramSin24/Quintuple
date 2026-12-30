@@ -50,17 +50,19 @@ table.va{white-space:normal;width:100%}.va td:not(:first-child),.va th:not(:firs
 <body>
 <button id="act" hidden>Hay una versión nueva. Toca para actualizar</button>
 <h1>Quíntuple Plus</h1>
-<p class="mu">Carga el <b>programa en PDF</b> (el de lascarreras.com o la revista A Galopar) o el <b>carreras.txt</b> del atajo con los resultados. Todo se queda en tu teléfono. <b>Versión 4.</b></p>
+<p class="mu">Carga el <b>programa en PDF</b> (el de lascarreras.com o la revista A Galopar) o el <b>carreras.txt</b> del atajo con los resultados. Todo se queda en tu teléfono. <b>Versión 4.1.</b></p>
 <input type="file" id="f" multiple accept=".txt,.html,.json,.pdf,text/plain,text/html,application/json,application/pdf"><label class="b" for="f">Elegir archivo</label>
 <p id="msg" role="status"></p>
 <div id="pro"></div>
+<div id="reg"></div>
 <div id="val"></div>
 <div id="res"></div>
-<script src="modelo.js?v=40"></script>
-<script src="programa.js?v=40"></script>
-<script src="revista.js?v=40"></script>
+<script src="modelo.js?v=41"></script>
+<script src="programa.js?v=41"></script>
+<script src="revista.js?v=41"></script>
+<script src="registro.js?v=41"></script>
 <script>
-const VERSION=40,K='carreras1',KP='programa1',KB='presupuesto',KM='modelo4';let D={},P={},guarda=true,presupuesto=16,mod=null,val=null,probando=false;const abiertos=new Set();
+const VERSION=41,K='carreras1',KP='programa1',KB='presupuesto',KM='modelo4';let D={},P={},guarda=true,presupuesto=16,mod=null,val=null,probando=false,REG=Registro.nuevo(),conRegistro=false;const abiertos=new Set(),jorAbiertas=new Set();
 try{P=JSON.parse(localStorage.getItem(KP))||{}}catch(e){}
 try{presupuesto=+localStorage.getItem(KB)||16}catch(e){}
 // Las carreras van en IndexedDB, donde caben muchas más que en localStorage
@@ -69,7 +71,8 @@ const pide=async(modo,f)=>{const b=await bd();try{return await new Promise((ok,n
 const lee=k=>pide('readonly',s=>s.get(k)),pon=(k,v)=>pide('readwrite',s=>s.put(v,k));
 async function salvar(){try{await pon('carreras',Modelo.empaquetar(Object.values(D)));guarda=true}catch(x){guarda=false}salvarP()}
 // Al abrir. Si vienen de una versión anterior, se pasan al almacén nuevo y solo entonces se borra la copia vieja
-async function abrir(){let t=null;try{t=await lee('carreras')}catch(x){}
+async function abrir(){try{const g=await lee('registro');if(g&&g.c)REG=g;conRegistro=true}catch(x){}
+ let t=null;try{t=await lee('carreras')}catch(x){}
  if(t){for(const r of Modelo.desempaquetar(t)||[])D[r.id]=r;return}
  let v=null;try{v=JSON.parse(localStorage.getItem(K))}catch(x){}
  if(!v)return;for(const r of Object.values(v).map(Modelo.normal))D[r.id]=r;await salvar();
@@ -181,6 +184,7 @@ function pronostico(){const J=jornada();
    <p><span class="big">${c.coste} €</span> (${c.coste} apuestas de 1 €)<br>Probabilidad estimada de acertar: <b>${c.prob<.001?'menos de 0,1 %':pc(c.prob)}</b></p>
    <p class="mu">Es una estimación del modelo. Acertar no garantiza recuperar lo jugado: el premio depende de cuántos más acierten.</p>`}}
  $('pro').innerHTML=html+'</div>';
+ registrar();
  $('pro').querySelectorAll('.fi').forEach(b=>b.onclick=()=>{const id=b.dataset.d,f=document.getElementById('d'+id);f.hidden=!f.hidden;b.setAttribute('aria-expanded',!f.hidden);f.hidden?abiertos.delete(id):abiertos.add(id)});
  $('pro').querySelectorAll('input,select').forEach(el=>el.onchange=()=>{
   if(el.id==='pre')presupuesto=+el.value;else if(el.id==='jor')elegida=el.value;else{const r=P[el.dataset.r];
@@ -210,7 +214,25 @@ function fiabilidad(){
   try{val=await Modelo.validar(Object.values(D),pre,(p,n)=>{b.textContent=`Calculando… ${p} de ${n}`})||false;if(val)val.presupuesto=pre}
   catch(x){b.textContent='No se ha podido calcular';probando=false;return}
   probando=false;fiabilidad()}}
-function todo(){pintar();pronostico();fiabilidad()}
+// Marcador: se guarda lo pronosticado antes de cada carrera y se compara cuando llega el resultado
+// Si el marcador guardado no se ha podido leer, no se escribe encima
+const guardarRegistro=async()=>{if(!conRegistro)return;try{await pon('registro',REG)}catch(x){}};
+function registrar(){const L=Object.values(jornadas()).map(J=>J.sort((a,b)=>(a.Hora||'').localeCompare(b.Hora||'')||(a.n||a.id)-(b.n||b.id)));
+ if(Registro.registrar(Modelo,REG,L,D,mod,new Date(),presupuesto)){guardarRegistro();marcador()}}
+function marcador(){if(Registro.liquidar(Modelo,REG,D))guardarRegistro();
+ if(!REG.c.length){$('reg').innerHTML='';return}
+ const s=Registro.resumen(REG),por100=(c,n)=>eur(100*(c/n-1)),G={};for(const e of REG.c)(G[e.f+e.h]=G[e.f+e.h]||[]).push(e);
+ const linea=e=>{const r=e.res,z=r&&r.mio?e.c.find(y=>y[1]===r.mio.cab):e.c[0];
+  const fin=!r?'<span class="mu">Sin resultado todavía</span>':!r.mio?'<span class="mu">No corrió ninguno de los pronosticados</span>':r.mio.pos===1?`<b>Ganó</b>${r.mio.cobro?`, ${coma(r.mio.cobro,2)} € por euro`:''}`:`${r.mio.pos>0&&r.mio.pos<93?`Fue ${r.mio.pos}º`:'No acabó'}. Ganó ${esc(r.gana.join(' y '))}`;
+  return `<div style="border-bottom:1px solid var(--ln);padding:6px 0;font-size:14px">${e.n}ª · ${esc(z[0])} ${esc(z[1])} <span class="mu">(${pc(z[2])})</span><br>${fin}</div>`};
+ const grupos=Object.keys(G).sort().reverse().slice(0,8).map(k=>{const l=G[k].sort((a,b)=>a.n-b.n),hechas=l.filter(e=>e.res).length,q=REG.q.find(x=>x.f+x.h===k);
+  return `<details data-j="${k}" ${jorAbiertas.has(k)?'open':''} style="margin-top:8px"><summary style="min-height:32px">${dia(k.slice(0,8))}, ${esc(HIPO[k.slice(8)]||k.slice(8))} · ${hechas?`${l.filter(e=>e.res&&e.res.mio&&e.res.mio.pos===1).length} de ${hechas} ganadores`:`${l.length} pendientes`}</summary>${l.map(linea).join('')}${q?`<div class="mu" style="padding-top:6px">Quíntuple de ${q.coste} €: ${q.res?q.res.ac?'<b>acertada</b>':'fallada':'pendiente'}</div>`:''}</details>`}).join('');
+ const cuenta=s.n?`<table class="va"><tr><th></th><th>Modelo</th><th>Favorito</th></tr><tr><td>Acierta el ganador</td><td>${s.mio} de ${s.n}</td><td>${s.fav} de ${s.n}</td></tr>${s.din?`<tr><td>Por cada 100 € a ganador</td><td>${por100(s.cm,s.din)}</td><td>${por100(s.cf,s.din)}</td></tr>`:''}</table>
+  <p style="font-size:14px">El ganador estaba entre sus 3 primeros en ${s.top3} de ${s.n}.${s.qn?`<br>Quíntuple: ${s.qa} de ${s.qn} acertadas (${s.qe} € sobre el papel).`:''}${s.vn?`<br>Donde veía ventaja con tus cuotas: ${por100(s.vc,s.vn)} por cada 100 € (${s.vn} ${s.vn===1?'apuesta':'apuestas'}).`:''}</p>
+  <p class="mu">Todo sobre el papel. Con pocas carreras manda la suerte: hasta juntar varios cientos no demuestra nada.</p>`:'';
+ $('reg').innerHTML=`<div class="c"><h2>Marcador</h2><p class="mu">Cada pronóstico se guarda solo y queda cerrado a la hora de la carrera. Cuando cargues los resultados, se compara aquí. «Borrar todo» no borra el marcador.</p>${cuenta}${grupos}</div>`;
+ $('reg').querySelectorAll('details').forEach(d=>d.ontoggle=()=>{d.open?jorAbiertas.add(d.dataset.j):jorAbiertas.delete(d.dataset.j)})}
+function todo(){pintar();marcador();pronostico();fiabilidad()}
 $('f').onchange=async e=>{let leidas=0,nuevas=0,prox=0,crudo='',fallo='',pasadas=0;
  $('msg').textContent='Leyendo…';
  for(const f of e.target.files){
