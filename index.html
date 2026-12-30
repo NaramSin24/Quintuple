@@ -50,7 +50,7 @@ table.va{white-space:normal;width:100%}.va td:not(:first-child),.va th:not(:firs
 <body>
 <button id="act" hidden>Hay una versión nueva. Toca para actualizar</button>
 <h1>Quíntuple Plus</h1>
-<p class="mu">Carga el <b>programa en PDF</b> de una jornada próxima o el <b>carreras.txt</b> del atajo con los resultados. Todo se queda en tu teléfono. <b>Versión 4.</b></p>
+<p class="mu">Carga el <b>programa en PDF</b> (el de lascarreras.com o la revista A Galopar) o el <b>carreras.txt</b> del atajo con los resultados. Todo se queda en tu teléfono. <b>Versión 4.</b></p>
 <input type="file" id="f" multiple accept=".txt,.html,.json,.pdf,text/plain,text/html,application/json,application/pdf"><label class="b" for="f">Elegir archivo</label>
 <p id="msg" role="status"></p>
 <div id="pro"></div>
@@ -58,6 +58,7 @@ table.va{white-space:normal;width:100%}.va td:not(:first-child),.va th:not(:firs
 <div id="res"></div>
 <script src="modelo.js?v=40"></script>
 <script src="programa.js?v=40"></script>
+<script src="revista.js?v=40"></script>
 <script>
 const VERSION=40,K='carreras1',KP='programa1',KB='presupuesto',KM='modelo4';let D={},P={},guarda=true,presupuesto=16,mod=null,val=null,probando=false;const abiertos=new Set();
 try{P=JSON.parse(localStorage.getItem(KP))||{}}catch(e){}
@@ -107,14 +108,15 @@ function meterPrograma(prog){let n=0;const F=new Set(prog.map(r=>r.fecha)),ya=Ob
   r.hip=r.hip||(/^PREMIO\s+\d+[\s.]/.test(r.premio)?'D':'Z');
   // Si ya estaba, manda la web de la Zarzuela en lo que traen las dos; el PDF añade las últimas carreras. Lo escrito a mano se conserva
   const v=Object.values(P).find(x=>mismos(x.fecha,nombres(x),r.fecha,nombres(r)));let s=r;
-  if(v){s=r.pdf&&!v.pdf?v:r;const o=s===r?v:r;if(s.pdf&&v.mano)Object.assign(s,{Distancia:v.Distancia,dudosa:false,mano:1});s.q=v.q;
-   for(const c of s.c){const x=o.c.find(z=>Modelo.nomC(z.caballo)===Modelo.nomC(c.caballo));if(!x)continue;for(const k of ['ant','padres','sexo','prop','ult','cajon'])if(!c[k]||!c[k].length)c[k]=x[k];if(s!==v){c.div=x.div;c.fuera=x.fuera}}
+  if(v){s=r.pdf&&!v.pdf?v:r;const o=s===r?v:r;if(s.pdf&&v.mano)Object.assign(s,{Distancia:v.Distancia,dudosa:false,mano:1});s.q=v.q;s.pro=s.pro&&s.pro.length?s.pro:o.pro;
+   for(const c of s.c){const x=o.c.find(z=>Modelo.nomC(z.caballo)===Modelo.nomC(c.caballo));if(!x)continue;for(const k of ['ant','padres','sexo','prop','ult','cajon','val','dv','op','est'])if(!c[k]||!c[k].length&&k==='ant'||(k==='ant'&&x[k]&&x[k].length>c[k].length))c[k]=x[k];if(s!==v){c.div=x.div;c.fuera=x.fuera}}
    delete P[v.id]}
   P[s.id]=s;n++}
  return n}
 const quitarPrograma=r=>{for(const k in P)if(k===r.id||mismos(P[k].fecha,nombres(P[k]),r.f,r.c.map(c=>c.cab)))delete P[k]};
 async function leerPDF(f){const pdfjs=await import('./pdfjs/pdf.min.js');pdfjs.GlobalWorkerOptions.workerSrc=new URL('pdfjs/pdf.worker.min.js',location.href).href;const dd={};for(const r of Object.values(D)){const k=r.h+r.s;(dd[k]=dd[k]||{})[r.d]=(dd[k][r.d]||0)+1}
- return Programa.leerPrograma(new Uint8Array(await f.arrayBuffer()),pdfjs,(h,s)=>Object.keys(dd[h+s]||{}).filter(d=>dd[h+s][d]>2))}
+ const datos=await f.arrayBuffer(),R=await Programa.leerPrograma(new Uint8Array(datos.slice(0)),pdfjs,(h,s)=>Object.keys(dd[h+s]||{}).filter(d=>dd[h+s][d]>2));
+ return R.length?R:Revista.paraApp(await Revista.leer(new Uint8Array(datos),pdfjs))}
 const dia=f=>f.slice(6)+'/'+f.slice(4,6)+'/'+f.slice(0,4);
 const HIPO={Z:'La Zarzuela',D:'Dos Hermanas',S:'San Sebastián',P:'Pineda',L:'Sanlúcar'};
 function pintar(){const R=Object.values(D).sort((a,b)=>b.f<a.f?-1:b.f>a.f?1:0);if(!R.length){$('res').innerHTML='<div class="c mu">Todavía no hay carreras cargadas.</div>';return}
@@ -136,14 +138,20 @@ let elegida='';
 const hoy=()=>{const d=new Date();return ''+(d.getFullYear()*1e4+d.getMonth()*100+100+d.getDate())};
 const jornadas=()=>{const G={};for(const r of Object.values(P)){const k=r.fecha+Modelo.normal(r).h;(G[k]=G[k]||[]).push(r)}return G};
 function jornada(){const G=jornadas(),k=Object.keys(G).sort();if(!k.length)return [];
- return G[G[elegida]?elegida:k.find(x=>x.slice(0,8)>=hoy())||k[k.length-1]].sort((a,b)=>(a.Hora||'').localeCompare(b.Hora||'')||(a.n||a.id)-(b.n||b.id))}
+ // la de hoy deja de ser la próxima una hora después de su última carrera
+ const a=new Date(),fin=x=>Math.max(...G[x].map(r=>{const [q,m]=(r.Hora||'23:00').split(':');return q*60+ +m}))+60,viva=x=>x.slice(0,8)>hoy()||x.slice(0,8)===hoy()&&a.getHours()*60+a.getMinutes()<fin(x);
+ return G[G[elegida]?elegida:k.find(viva)||k[k.length-1]].sort((a,b)=>(a.Hora||'').localeCompare(b.Hora||'')||(a.n||a.id)-(b.n||b.id))}
 function desglose(n){const v=n.partes.filter(p=>p[1]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])),cero=n.partes.filter(p=>!p[1]).map(p=>p[0]),m=Math.max(12,...v.map(p=>Math.abs(p[1])));
  return `<div class="ba">${v.map(([g,p])=>`<span>${g}</span><i><b class="${p<0?'m':''}" style="${p<0?'right':'left'}:50%;width:${(50*Math.abs(p)/m).toFixed(0)}%"></b></i><span>${p>0?'+':'−'}${Math.abs(p)}</span>`).join('')}</div>
  <div class="mu" style="margin-top:6px">50 de partida ${v.map(([,p])=>(p>0?'+ ':'− ')+Math.abs(p)).join(' ')} = <b>${n.nota}</b>${cero.length?`. No le suman ni le restan: ${cero.join(', ').toLowerCase()}.`:''}</div>`}
 const SUPE={H:'hierba',F:'fibra',A:'arena'},CORTO={Z:'Zarzuela',D:'Dos Hermanas',S:'San Sebastián',P:'Pineda',L:'Sanlúcar'};
 function ultimas(v){if(!v.length)return '';return `<div class="ul"><b>Últimas carreras</b>${v.map(([d,,s,pos,T,h,n])=>{const f=new Date(T*864e5).toISOString();return `<span>${f.slice(8,10)}/${f.slice(5,7)}/${f.slice(2,4)}</span><span>${pos>0&&pos<93?pos+'º':'No acabó'} de ${n}</span><span>${esc(CORTO[h]||h)}, ${d.toLocaleString('es-ES')} m ${SUPE[s]||''}</span>`}).join('')}${v.some(x=>!CORTO[x[5]])?'<span class="mu" style="grid-column:1/-1">Las del extranjero cuentan poco en la nota: allí corre contra otros rivales.</span>':''}</div>`}
+// Lo que dice la revista A Galopar: de momento solo se enseña, no entra en la nota
+function experto(r,c){const v=[];if(c.val)v.push(`Valor oficial <b>${coma(c.val,c.val%1?1:0)}</b>${c.dv?`, ${c.dv<0?'baja':'sube'} ${coma(Math.abs(c.dv),c.dv%1?1:0)} desde la última`:''}`);
+ const p=(r.pro||[]).indexOf(+c.num);if(c.op||p>=0)v.push(`A Galopar: ${[c.op?`opción <b>${esc(c.op)}</b>`:'',p>=0?`${p+1}º de su pronóstico`:r.pro&&r.pro.length?'fuera de su pronóstico':''].filter(Boolean).join(', ')}`);
+ return v.length?`<div style="margin-top:10px;font-size:13px">${v.join('<br>')}<br><span class="mu" style="font-size:13px">No entra en la nota: falta medir si acierta.</span></div>`:''}
 function pronostico(){const J=jornada();
- if(!J.length){$('pro').innerHTML=Object.keys(D).length?'<div class="c"><h2>Pronóstico</h2><p class="mu">Para pronosticar una jornada, carga su programa en PDF, que sale la víspera en <a href="https://www.lascarreras.com/">lascarreras.com</a>.</p></div>':'';return}
+ if(!J.length){$('pro').innerHTML=Object.keys(D).length?'<div class="c"><h2>Pronóstico</h2><p class="mu">Para pronosticar una jornada, carga su programa en PDF: el de <a href="https://www.lascarreras.com/">lascarreras.com</a>, que sale la víspera, o la revista <a href="https://noticias.agalopar.com/">A Galopar</a>, que sale unos días antes.</p></div>':'';return}
  if(Object.keys(D).length&&!listo()){$('pro').innerHTML=`<div class="c mu" role="status">Calculando las notas con ${Object.keys(D).length} carreras. Tarda unos segundos, y solo la primera vez.</div>`;
   setTimeout(()=>{modelo();pronostico()},60);return}
  if(!modelo()){$('pro').innerHTML='<div class="c mu">Carga primero carreras ya corridas.</div>';return}
@@ -157,7 +165,7 @@ function pronostico(){const J=jornada();
   for(const {c,i,k} of orden){const id=r.id+'-'+i,ab=k>=0&&abiertos.has(id),nota=k<0?0:x.notas[k].nota,quien=`<b>${esc(c.num)} ${esc(c.caballo)}</b><br><span class="mu">${esc(jinete(c.jin))}${k>=0&&!x.ultimas[k].length?(r.c.some(z=>z.ant&&z.ant.length)?' · debutante':' · sin historial'):''}</span>`;
    html+=`<div class="ho">${k<0?`<div style="padding-left:44px;font-size:14px">${quien}</div>`:`<button class="fi" data-d="${id}" aria-expanded="${ab}"><span class="no${nota===tope?' a':''}" aria-label="Nota ${nota}">${nota}</span><span>${quien}</span></button>`}
     <input class="q" inputmode="decimal" data-r="${r.id}" data-i="${i}" value="${c.div||''}" aria-label="Cuota de ${esc(c.caballo)}"><input type="checkbox" data-r="${r.id}" data-f="${i}" ${c.fuera?'':'checked'} aria-label="Corre ${esc(c.caballo)}">${k<0?'':`<div class="pb"><span>Gana <b>${pc(x.pos.p1[k])}</b></span><span>2º ${pc(x.pos.p2[k])}</span><span>Top 3 ${pc(x.pos.p1[k]+x.pos.p2[k]+x.pos.p3[k])}</span></div>`}</div>`
-    +(k<0?'':`<div class="de" id="d${id}" ${ab?'':'hidden'}>${desglose(x.notas[k])}${ultimas(x.ultimas[k])}</div>`)}
+    +(k<0?'':`<div class="de" id="d${id}" ${ab?'':'hidden'}>${desglose(x.notas[k])}${experto(r,c)}${ultimas(x.ultimas[k])}</div>`)}
   html+=`<label class="chk"><input type="checkbox" data-r="${r.id}" data-q="1" ${r.q?'checked':''}> Entra en la Quíntuple</label></div>`});
  const sel=J.map((r,n)=>({r,n,x:prs[n]})).filter(o=>o.r.q&&o.x);
  html+=`<div class="c"><h2>Combinación recomendada</h2><p><label>Presupuesto <select id="pre">${[4,8,16,32,64,128].map(v=>`<option value="${v}" ${v===presupuesto?'selected':''}>${v} €</option>`).join('')}</select></label></p>`;
@@ -204,7 +212,7 @@ $('f').onchange=async e=>{let leidas=0,prox=0,crudo='',fallo='',pasadas=0;
  $('msg').textContent='Leyendo…';
  for(const f of e.target.files){
   if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){let R=[];try{R=await leerPDF(f)}catch(x){fallo='No he podido abrir el PDF. Comprueba la conexión y vuelve a elegirlo.'}
-   if(R.length){prox+=meterPrograma(R);pasadas+=R.length}else fallo=fallo||'Ese PDF no es un programa de carreras que sepa leer.';continue}
+   if(R.length){prox+=meterPrograma(R);pasadas+=R.length}else fallo=fallo||'Ese PDF no trae un programa de carreras que sepa leer.';continue}
   const o=await f.text();
   if(o.startsWith('{"turf":1')){let R=null;try{R=Modelo.desempaquetar(o)}catch(x){}if(R){meter(R);R.filter(r=>Object.values(P).some(x=>x.fecha===r.f)).forEach(quitarPrograma);leidas+=R.length}crudo=crudo||'<table';continue}
   const t=descodificar(o);crudo=crudo||t.slice(0,5000);const {res,prog}=leer(t);

@@ -315,11 +315,15 @@ M.entrenar=function(carreras,guardado){
  const a=guardado&&guardado.clave===M.clave(carreras)?guardado:M.aprender(carreras);
  return a&&{...a,ajuste:a,E:M.preparar(carreras,false).E}};
 
-// El programa a veces corta un nombre («SR. SARABIA, D.»): se busca el único conocido que empieza igual
-const cercano=(t,s)=>{const k=nomP(s),f=t.get(k);if(k.length<6||f&&f.n)return s;const v=[...t].filter(([q,f])=>f.n&&q.length>5&&(q.startsWith(k)||k.startsWith(q)));return v.length===1?v[0][0]:s};
+// Cada fuente escribe los nombres a su manera («SR. SARABIA, D.», «E.J. Arguinzones», «G. Arizcorreta»): se busca al único conocido con esa inicial y ese apellido
+const CK=s=>s.replace(/K/g,'C').replace(/Y/g,'I');
+M.cercano=function(t,s){const k=nomP(s),f=t.get(k);if(!k||f&&f.n)return s;const v=llano(s).split(/[^A-Z0-9]+/),ap=CK(v.reduce((a,b)=>b.length>a.length?b:a,''));if(ap.length<4)return s;
+ let c=[...t].filter(([q,f])=>f.n&&q[0]===k[0]&&Math.abs(q.length-k.length)<=5&&CK(q).includes(ap));
+ if(c.length>1){const e=c.filter(([q])=>CK(q).startsWith(CK(k))||CK(k).startsWith(CK(q)));if(e.length)c=e}
+ return c.length===1?c[0][0]:s};
 // Pronóstico y nota de una carrera del programa. Usa las cuotas solo si están todas
 M.pronosticar=function(mod,r){
- const ix=r.c.map((_,i)=>i).filter(i=>!r.c[i].fuera),l=ix.map(i=>({...r.c[i],jin:cercano(mod.E.jin,r.c[i].jin),prep:cercano(mod.E.prep,r.c[i].prep)}));if(l.length<2)return null;
+ const ix=r.c.map((_,i)=>i).filter(i=>!r.c[i].fuera),l=ix.map(i=>({...r.c[i],jin:M.cercano(mod.E.jin,r.c[i].jin),prep:M.cercano(mod.E.prep,r.c[i].prep),prop:(mod.E.prop.get(nomP(r.c[i].prop))||{}).n?r.c[i].prop:''}));if(l.length<2)return null;
  const t=l.every(x=>x.div>1)?'mixto':'historial',X=M.variables(mod.E,r,l),cols=IX(V3),u=puntos(X,cols,mod.esc,mod.beta);
  const p=probs[t]({q:publico(l)},u,mod);
  // Nota: 50 es un participante medio de su carrera y 12 puntos, una desviación típica. Los grupos suman la diferencia
