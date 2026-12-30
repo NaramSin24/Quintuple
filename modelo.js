@@ -1,7 +1,7 @@
 // Modelo de Quíntuple Plus, versión 3. Todo se calcula en el teléfono.
 // Logit condicional (Plackett-Luce hasta el 3º). Cada carrera se describe solo con lo sabido ANTES de su jornada.
 (function(M){
-M.VERSION=31; // 3.1
+M.VERSION=32; // 3.2
 const nom=s=>String(s||'').replace(/\(\s*(?:[\d.,]+|[a-z])\s*\)/g,'').replace(/\.\s+/g,'.').replace(/\s+/g,' ').trim().toUpperCase();
 // Jinetes: fuera todo lo que va entre paréntesis, como «( 55.50 )» o «( G .BLANCA)»
 const nomJ=s=>nom(String(s||'').replace(/\([^)]*\)/g,' '));
@@ -133,7 +133,7 @@ M.preparar=function(carreras,filas=true){
  const fechas=Object.keys(porDia).sort();
  fechas.forEach((f,dia)=>{const hoy=porDia[f].sort((a,b)=>a.id-b.id);
   if(filas)for(const r of hoy){const l=corren(r),orden=[1,2,3].map(p=>l.findIndex(x=>x.pos===p));
-   if(l.length>1&&l.length<31&&orden[0]>=0)F.push({dia,fecha:f,X:M.variables(E,r,l),q:publico(l),orden})}
+   if(l.length>1&&l.length<31&&orden[0]>=0)F.push({dia,fecha:f,X:M.variables(E,r,l),q:publico(l),orden,con:l.map(x=>x.div>0),S:suma(l.map(x=>x.div>0?1/x.div:0))})}
   for(const r of hoy)M.anotar(E,r);
   if(filas)M.marcas(E,diaN(f),3)});
  if(fechas.length)M.marcas(E,diaN(fechas[fechas.length-1]),filas?15:60);
@@ -145,20 +145,22 @@ function escala(filas,cols){const s=cols.map(()=>0);let n=0;
  for(const f of filas){const m=f.X.length;cols.forEach((c,k)=>{let a=0,b=0;for(const x of f.X){a+=x[c];b+=x[c]*x[c]}s[k]+=b-a*a/m});n+=m-1}
  return s.map(v=>{const d=Math.sqrt(Math.max(v,0)/n);return d>1e-6?d:1})}
 const matriz=(f,cols,esc)=>{const d=cols.length,Z=new Float64Array(f.X.length*d);f.X.forEach((x,i)=>{for(let k=0;k<d;k++)Z[i*d+k]=x[cols[k]]/esc[k]});return {n:f.X.length,Z,orden:f.orden}};
-// Ajuste por Newton. Cada puesto cuenta: 1º entero, 2º 0,6 y 3º 0,4. b0 y lam: valor de partida y cuánto cuesta alejarse de él
-function ajustar(dat,b0,lam,ini){
+// Ajuste por Newton. Cada puesto cuenta: 1º entero, 2º 0,6 y 3º 0,4. b0 y lam: valor de partida y cuánto cuesta alejarse de él.
+// desc: el 2º y el 3º se deciden más por azar que el 1º; sin ese descuento se infla a los caballos con pocas opciones
+const DESC=[1,.8,.65];
+function ajustar(dat,b0,lam,ini,desc=DESC){
  const d=b0.length,u=new Float64Array(32),p=new Float64Array(32),m=new Float64Array(d),G=new Float64Array(d),He=new Float64Array(d*d);
  const pasada=(c,der)=>{let v=0;if(der)He.fill(0);
   for(let k=0;k<d;k++){const z=c[k]-b0[k];v-=lam[k]*z*z/2;if(der){G[k]=-lam[k]*z;He[k*d+k]=lam[k]+1e-9}}
   for(const {n,Z,orden} of dat){for(let i=0;i<n;i++){let s=0;for(let k=0,z=i*d;k<d;k++)s+=Z[z+k]*c[k];u[i]=s}
    let fuera=0;for(let h=0;h<3;h++){const g=orden[h];if(g<0||n-h<2)break;
-    let mx=-Infinity,s=0;for(let i=0;i<n;i++)if(!(fuera>>>i&1)&&u[i]>mx)mx=u[i];
-    for(let i=0;i<n;i++){p[i]=fuera>>>i&1?0:Math.exp(u[i]-mx);s+=p[i]}
+    const e=desc[h];let mx=-Infinity,s=0;for(let i=0;i<n;i++)if(!(fuera>>>i&1)&&u[i]>mx)mx=u[i];
+    for(let i=0;i<n;i++){p[i]=fuera>>>i&1?0:Math.exp(e*(u[i]-mx));s+=p[i]}
     const w=[1,.6,.4][h];v+=w*Math.log(p[g]/s+1e-12);
     if(der){m.fill(0);for(let i=0;i<n;i++){p[i]/=s;if(p[i])for(let k=0,z=i*d;k<d;k++)m[k]+=p[i]*Z[z+k]}
-     for(let k=0;k<d;k++)G[k]+=w*(Z[g*d+k]-m[k]);
-     for(let i=0;i<n;i++){if(!p[i])continue;const z=i*d,a=w*p[i];for(let k=0;k<d;k++){const t=a*Z[z+k];if(t)for(let q=k;q<d;q++)He[k*d+q]+=t*Z[z+q]}}
-     for(let k=0;k<d;k++){const t=w*m[k];if(t)for(let q=k;q<d;q++)He[k*d+q]-=t*m[q]}}
+     for(let k=0;k<d;k++)G[k]+=w*e*(Z[g*d+k]-m[k]);
+     for(let i=0;i<n;i++){if(!p[i])continue;const z=i*d,a=w*e*e*p[i];for(let k=0;k<d;k++){const t=a*Z[z+k];if(t)for(let q=k;q<d;q++)He[k*d+q]+=t*Z[z+q]}}
+     for(let k=0;k<d;k++){const t=w*e*e*m[k];if(t)for(let q=k;q<d;q++)He[k*d+q]-=t*m[q]}}
     fuera|=1<<g}}
   return v};
  let b=Float64Array.from(ini||b0);
@@ -176,7 +178,7 @@ const cortes=(filas,desde,n)=>{const ds=[...new Set(filas.map(f=>f.dia))].filter
 function porTramos(filas,cols,desde,tramos,lam,normal=true){
  const U=new Map();let ini=null;
  for(const [a,z] of cortes(filas,desde,tramos)){const tr=filas.filter(f=>f.dia<a);if(!tr.length)continue;
-  const esc=normal?escala(tr,cols):cols.map(()=>1);ini=ajustar(tr.map(f=>matriz(f,cols,esc)),cols.map(()=>0),cols.map(()=>lam),ini);
+  const esc=normal?escala(tr,cols):cols.map(()=>1);ini=ajustar(tr.map(f=>matriz(f,cols,esc)),cols.map(()=>0),cols.map(()=>lam),ini,normal?DESC:[1,1,1]);
   for(const f of filas)if(f.dia>=a&&f.dia<z)U.set(f,puntos(f.X,cols,esc,ini))}
  return U}
 // Segunda etapa: cuánto fiarse de la nota y de las cuotas, aprendido de pronósticos hechos sin mirar
@@ -216,6 +218,21 @@ M.quintuple=function(ps,lam,max){
   gan:best.ks.map((k,r)=>ord[r].slice(0,k)),primero:o.slice(0,best.a),segundo:o.slice(0,best.b)}};
 
 function azar(s){return()=>(s=(s*16807)%2147483647)/2147483647}
+const mediana=v=>[...v].sort((a,b)=>a-b)[v.length>>1];
+
+// Prueba de dinero: 1 € a ganador, sobre el papel, a cada caballo que el modelo ve infravalorado.
+// Lo que se cobra sale del reparto (pago / probabilidad del público) y no del dividendo tal cual,
+// porque desde 2026 la web del hipódromo lo publica por 2 € en vez de por 1 €.
+M.dinero=function(test,u,g){
+ const pago=Math.min(1,1/mediana(test.map(f=>f.S<.8?2*f.S:f.S))),z=azar(777);
+ const valor=(p,q)=>p.map((v,k)=>k).filter(k=>p[k]*pago/q[k]>1);
+ // elige(f,i): caballos a los que se apuesta. Devuelve lo jugado y lo cobrado en cada carrera
+ const jugar=elige=>test.map((f,i)=>{const s=elige(f,i).filter(k=>f.con[k]);return [s.length,s.includes(f.orden[0])?pago/f.q[f.orden[0]]:0]});
+ const total=(v,marge)=>{const n=suma(v.map(x=>x[0])),c=suma(v.map(x=>x[1])),o={n,cobrado:c,aciertos:v.filter(x=>x[1]).length,por100:n?100*(c/n-1):0};
+  if(marge&&n){const t=[];for(let k=0;k<4000;k++){let a=0,b=0;for(let i=0;i<v.length;i++){const x=v[Math.floor(z()*v.length)];a+=x[0];b+=x[1]}if(a)t.push(100*(b/a-1))}t.sort((a,b)=>a-b);o.ic=[t[Math.floor(.025*t.length)],t[Math.floor(.975*t.length)]]}
+  return o};
+ return {pago,modelo:total(jugar((f,i)=>valor(probs.mixto(f,u[i],g[i]),f.q)),true),
+  favorito:total(jugar(f=>[f.q.indexOf(Math.max(...f.q))])),todos:total(jugar(f=>f.q.map((_,k)=>k)))}};
 const quemar=fechas=>Math.min(12,Math.floor(fechas.length*.2));
 
 // Prueba hacia delante: el último 40 % de las jornadas se pronostica solo con las anteriores
@@ -251,6 +268,7 @@ M.validar=async function(carreras,presupuesto,avisa=()=>{}){
  for(const n of nuevos){await respira();
   const c=n==='Más valor a lo reciente'?V3.map(k=>viejas[k]||k):V3.filter(k=>!(cambia[n]||M.GRUPOS[n]).includes(k)),u=porTramos(ut,IX(c),ini,TR,LAM);
   const e=test.map(f=>-Math.log(probs.historial(f,u.get(f),Gs.get(f))[f.orden[0]]+1e-12));R.aporta.push({n,dif:med(e)-R.historial.ll,ic:intervalo(e,R.historial.e)})}
+ R.dinero=M.dinero(test,test.map(f=>U3.get(f)),test.map(f=>Gs.get(f)));
  for(const t in P)delete R[t].e;
  return R};
 

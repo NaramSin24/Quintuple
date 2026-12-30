@@ -49,15 +49,15 @@ table.va{white-space:normal;width:100%}.va td:not(:first-child),.va th:not(:firs
 <body>
 <button id="act" hidden>Hay una versión nueva. Toca para actualizar</button>
 <h1>Quíntuple Plus</h1>
-<p class="mu">Carga el <b>carreras.txt</b> del atajo, sea de carreras ya corridas o del programa de una jornada próxima. Todo se queda en tu teléfono. <b>Versión 3.1.</b></p>
+<p class="mu">Carga el <b>carreras.txt</b> del atajo, sea de carreras ya corridas o del programa de una jornada próxima. Todo se queda en tu teléfono. <b>Versión 3.2.</b></p>
 <input type="file" id="f" multiple accept=".txt,.html,text/plain,text/html"><label class="b" for="f">Elegir archivo</label>
 <p id="msg" role="status"></p>
 <div id="pro"></div>
 <div id="val"></div>
 <div id="res"></div>
-<script src="modelo.js?v=31"></script>
+<script src="modelo.js?v=32"></script>
 <script>
-const VERSION=31,K='carreras1',KP='programa1',KB='presupuesto',KM='modelo3';let D={},P={},guarda=true,presupuesto=16,mod=null,val=null,probando=false;const abiertos=new Set();
+const VERSION=32,K='carreras1',KP='programa1',KB='presupuesto',KM='modelo3';let D={},P={},guarda=true,presupuesto=16,mod=null,val=null,probando=false;const abiertos=new Set();
 try{D=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
 try{P=JSON.parse(localStorage.getItem(KP))||{}}catch(e){}
 try{presupuesto=+localStorage.getItem(KB)||16}catch(e){}
@@ -139,6 +139,14 @@ function pronostico(){const J=jornada();
   if(el.id==='pre')presupuesto=+el.value;else{const r=P[el.dataset.r];
    if(el.dataset.q)r.q=el.checked;else if(el.dataset.f!==undefined)r.c[el.dataset.f].fuera=!el.checked;else r.c[el.dataset.i].div=parseFloat(el.value.replace(',','.'))||0}
   salvarP();const y=scrollY;pronostico();scrollTo(0,y)})}
+const eur=v=>(v<0?'−':'+')+Math.abs(v).toFixed(0)+' €';
+function dinero(d){if(!d)return '';const m=d.modelo,g=m.cobrado-m.n;
+ const fila=(t,o)=>`<tr><td>${t}</td><td>${o.n.toLocaleString('es-ES')}</td><td>${o.n?eur(o.por100):'—'}</td></tr>`;
+ const juicio=!m.n?'El modelo no habría apostado: no vio a ningún caballo con ventaja suficiente para compensar lo que se queda el hipódromo.'
+  :`Habría ${g<0?'perdido':'ganado'} ${Math.abs(g).toFixed(0)} € jugando ${m.n} €.</b> ${m.ic[0]>0?'Es difícil que sea solo suerte.':m.ic[1]<0?'Y no parece solo mala suerte.':`Con ${m.aciertos} ${m.aciertos===1?'acierto':'aciertos'}, la suerte pesa mucho: el resultado real podría estar entre ${eur(m.ic[0])} y ${eur(m.ic[1])} por cada 100 €, así que no demuestra nada.`}<b>`;
+ return `<h3>¿Habría dado dinero?</h3><table class="va"><tr><th>1 € a ganador…</th><th>Apuestas</th><th>Por cada 100 €</th></tr>
+  ${fila('Donde el modelo ve ventaja',m)}${fila('Siempre al favorito de la gente',d.favorito)}${fila('A todos los caballos',d.todos)}</table>
+  <p><b>${juicio}</b></p><p class="mu">Sobre el papel, en las mismas ${val.n} carreras y cobrando el dividendo final. De cada 100 € jugados, el hipódromo devuelve unos ${(100*d.pago).toFixed(0)} €.</p>`}
 function fiabilidad(){
  if(!Object.keys(D).length){$('val').innerHTML='';return}
  let html='<div class="c"><h2>¿Es fiable?</h2><p class="mu">Pronostica las últimas jornadas usando solo lo anterior y lo compara con los dividendos del público. Tarda unos segundos.</p><button id="prob">Probar el modelo</button>';
@@ -148,6 +156,7 @@ function fiabilidad(){
   html+=`<p class="mu">${val.n} carreras, del ${dia(val.desde)} al ${dia(val.hasta)}.</p><table class="va"><tr><th></th><th>Acierta</th><th>Error</th><th>Quínt.</th></tr>${f.map(([t,n])=>`<tr><td>${n}</td><td>${pc(val[t].ac)}</td><td>${coma(val[t].ll)}</td><td>${val[t].q} de ${val.jornadas}</td></tr>`).join('')}</table>
   <p><b>La versión 3 ${val.nueva[0]>0?'mejora a la 2':val.nueva[1]<0?'es peor que la 2':'no se distingue de la 2'}.</b><br><b>Sin cuotas, ${veredicto(val.historial.mejora)}.</b><br><b>Con cuotas, ${veredicto(val.mixto.mejora)}.</b></p>
   <h3>Qué aporta cada novedad</h3><table class="va"><tr><th></th><th>Error si se quita</th><th></th></tr>${val.aporta.map(a=>`<tr><td>${a.n}</td><td>${sg(a.dif)}</td><td>${a.ic[0]>0?'<b>ayuda</b>':a.ic[1]<0?'estorba':'no se nota'}</td></tr>`).join('')}</table>
+  ${dinero(val.dinero)}
   <p class="mu">Acierta: veces que su favorito gana. Error: cuanto más bajo, mejor (al azar sería ${coma(val.azar)}). Quínt.: jornadas acertadas jugando hasta ${val.presupuesto} €. El público se mide con el dividendo final, que no se conoce cuando apuestas.</p>`}
  $('val').innerHTML=html+'</div>';
  $('prob').onclick=async e=>{const b=e.target;if(probando)return;probando=true;b.disabled=true;const pre=presupuesto;
