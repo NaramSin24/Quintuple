@@ -1,7 +1,7 @@
 // Modelo de Quíntuple Plus, versión 3. Todo se calcula en el teléfono.
 // Logit condicional (Plackett-Luce hasta el 3º). Cada carrera se describe solo con lo sabido ANTES de su jornada.
 (function(M){
-M.VERSION=3;
+M.VERSION=31; // 3.1
 const nom=s=>String(s||'').replace(/\(\s*(?:[\d.,]+|[a-z])\s*\)/g,'').replace(/\.\s+/g,'.').replace(/\s+/g,' ').trim().toUpperCase();
 // Jinetes: fuera todo lo que va entre paréntesis, como «( 55.50 )» o «( G .BLANCA)»
 const nomJ=s=>nom(String(s||'').replace(/\([^)]*\)/g,' '));
@@ -20,8 +20,9 @@ const kilos=x=>{const v=String(x.peso||'').split('-').map(num).filter(k=>k>30),j
 const cuerpos=s=>{s=String(s||'').toUpperCase().trim();if(!s)return null;
  if(/LEJOS|DIST/.test(s))return 20;if(/EMPATE/.test(s))return 0;if(/NARIZ|HOCICO/.test(s))return .05;
  if(/C(ORTA|\.)\s*CABEZA/.test(s))return .1;if(/CABEZA/.test(s))return .2;if(/CUELLO/.test(s))return .3;
- const m=s.match(/^(?:(\d+)(?:[.,](\d+))?)?\s*(?:(\d)\s*\/\s*(\d))?/);
- return m&&m[0]?+(m[1]||0)+(m[2]?+('0.'+m[2]):0)+(m[3]?m[3]/m[4]:0):null};
+ let m=s.match(/^(\d+)\s*\/\s*(\d+)/);if(m)return m[1]/m[2]; // «3/4 C»
+ m=s.match(/^(\d+)(?:[.,](\d+))?(?:\s+(\d+)\s*\/\s*(\d+))?/); // «2 C», «2,5 C», «2 1/4 C»
+ return m?+m[1]+(m[2]?+('0.'+m[2]):0)+(m[3]?m[3]/m[4]:0):null};
 // Tiempo del ganador en segundos: «1'49"65»
 const segundos=s=>{const m=String(s||'').match(/(?:(\d+)\s*['’′:]\s*)?(\d{1,2})\s*(?:["”″.,:]|'')\s*(\d{1,2})/);return m?+(m[1]||0)*60+ +m[2]+ +('0.'+m[3]):0};
 const crono=r=>{const t=segundos(r.Tiempo),d=metros(r.Distancia);return t&&d&&d/t>11&&d/t<20?t:0};

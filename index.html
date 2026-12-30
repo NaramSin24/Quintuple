@@ -49,15 +49,15 @@ table.va{white-space:normal;width:100%}.va td:not(:first-child),.va th:not(:firs
 <body>
 <button id="act" hidden>Hay una versión nueva. Toca para actualizar</button>
 <h1>Quíntuple Plus</h1>
-<p class="mu">Carga el <b>carreras.txt</b> del atajo, sea de carreras ya corridas o del programa de una jornada próxima. Todo se queda en tu teléfono. <b>Versión 3.</b></p>
+<p class="mu">Carga el <b>carreras.txt</b> del atajo, sea de carreras ya corridas o del programa de una jornada próxima. Todo se queda en tu teléfono. <b>Versión 3.1.</b></p>
 <input type="file" id="f" multiple accept=".txt,.html,text/plain,text/html"><label class="b" for="f">Elegir archivo</label>
 <p id="msg" role="status"></p>
 <div id="pro"></div>
 <div id="val"></div>
 <div id="res"></div>
-<script src="modelo.js?v=3"></script>
+<script src="modelo.js?v=31"></script>
 <script>
-const VERSION=3,K='carreras1',KP='programa1',KB='presupuesto',KM='modelo3';let D={},P={},guarda=true,presupuesto=16,mod=null,val=null,probando=false;const abiertos=new Set();
+const VERSION=31,K='carreras1',KP='programa1',KB='presupuesto',KM='modelo3';let D={},P={},guarda=true,presupuesto=16,mod=null,val=null,probando=false;const abiertos=new Set();
 try{D=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
 try{P=JSON.parse(localStorage.getItem(KP))||{}}catch(e){}
 try{presupuesto=+localStorage.getItem(KB)||16}catch(e){}

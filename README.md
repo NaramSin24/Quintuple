@@ -4,4 +4,4 @@ Pronósticos de Quíntuple Plus para el Hipódromo de la Zarzuela (`index.html` 
 
 Aquí solo va el programa: **no subas `carreras.txt` ni datos de carreras** (el `.gitignore` lo evita si se usa git).
 
-Al publicar una versión nueva, sube a la vez `VERSION` en `index.html` y en `modelo.js`, el texto «Versión N» y el `?v=N` de `modelo.js`: así salta el aviso de actualización y se recalculan las notas.
+Al publicar una versión nueva, sube a la vez `VERSION` en `index.html` y en `modelo.js`, el texto «Versión N» y el `?v=N` de `modelo.js` (la 3.1 es 31): así salta el aviso de actualización y se recalculan las notas.
