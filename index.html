@@ -7,8 +7,8 @@
 <meta name="robots" content="noindex">
 <link rel="apple-touch-icon" href="icono.png?v=2">
 <link rel="icon" href="icono.png?v=2">
-<title>Lector de carreras</title>
-<meta name="claude:search" content="Carga en el móvil el archivo de carreras de la Zarzuela descargado con un atajo y muestra caballos, jinetes, entrenadores y dividendos. Sirve de prueba para un sistema de pronósticos de Quíntuple Plus.">
+<title>Quíntuple Plus</title>
+<meta name="claude:search" content="Pronósticos de Quíntuple Plus para la Zarzuela: probabilidad de cada caballo de ganar y colocarse, combinación recomendada según presupuesto y prueba del modelo contra los dividendos del público. Los datos se quedan en el móvil.">
 <style>
 :root{--bg:#eef2ec;--card:#fff;--ink:#16291f;--mu:#566b5f;--ac:#0f6b45;--ln:#c9d6cd;--acink:#fff}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1712;--card:#17221b;--ink:#e4efe7;--mu:#9ab0a2;--ac:#57c592;--ln:#2b3d31;--acink:#082015;color-scheme:dark}}
@@ -24,44 +24,111 @@ input:focus-visible+label,button:focus-visible{outline:3px solid var(--ink)}
 .n{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.n b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
 .x{overflow-x:auto;margin-top:8px}table{border-collapse:collapse;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 td,th{padding:5px 8px;border-bottom:1px solid var(--ln);text-align:left}
+input.q{width:58px;font:14px system-ui;padding:4px;border:1px solid var(--ln);border-radius:6px;background:var(--bg);color:var(--ink)}
+select{font:600 15px system-ui;padding:8px;border-radius:8px;border:1px solid var(--ac);background:var(--card);color:var(--ink)}
+table.pr{white-space:normal;width:100%}.pr td,.pr th{padding:5px 3px}.pr td:not(:first-child){white-space:nowrap}.pr input.q{width:40px}.pr .mu{font-size:12px}
+h3{font-size:15px;margin:12px 0 0}.big{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.chk{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px}
 </style>
 </head>
 <body>
-<h1>Lector de carreras</h1>
-<p class="mu">Prueba: elige el archivo <b>carreras.txt</b> que ha creado el atajo. Se lee en tu teléfono y no se envía a ningún sitio.</p>
+<h1>Quíntuple Plus</h1>
+<p class="mu">Carga el <b>carreras.txt</b> del atajo, sea de carreras ya corridas o del programa de una jornada próxima. Todo se queda en tu teléfono.</p>
 <input type="file" id="f" multiple accept=".txt,.html,text/plain,text/html"><label class="b" for="f">Elegir archivo</label>
 <p id="msg" role="status"></p>
+<div id="pro"></div>
+<div id="val"></div>
 <div id="res"></div>
+<script src="modelo.js?v=1"></script>
 <script>
-const K='carreras1';let D={},guarda=true;try{D=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
+const K='carreras1',KP='programa1',KB='presupuesto';let D={},P={},guarda=true,presupuesto=16,mod=null,val=null;
+try{D=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
+try{P=JSON.parse(localStorage.getItem(KP))||{}}catch(e){}
+try{presupuesto=+localStorage.getItem(KB)||16}catch(e){}
+function salvar(){try{localStorage.setItem(K,JSON.stringify(D));localStorage.setItem(KP,JSON.stringify(P));localStorage.setItem(KB,presupuesto);guarda=true}catch(x){guarda=false}}
 const $=i=>document.getElementById(i),limpio=e=>e?e.textContent.replace(/\s+/g,' ').trim():'';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // El atajo guarda cada página en base64; aquí se devuelve a texto
 function descodificar(t){if(!t.includes('PCFET0NU'))return t;
  return t.split(/(?=PCFET0NU)/).map(b=>{let x=b.replace(/[^A-Za-z0-9+\/]/g,'');if(x.length%4==1)x=x.slice(0,-1);
   try{return new TextDecoder().decode(Uint8Array.from(atob(x),c=>c.charCodeAt(0)))}catch(e){return ''}}).join('\n')}
-function leer(texto){const out=[];
+function leer(texto){const res=[],prog=[];
  for(const trozo of texto.split(/(?=<!DOCTYPE html)/i)){
   const d=new DOMParser().parseFromString(trozo,'text/html'),t=d.querySelector('#datatable');if(!t)continue;
   const enlace=[...d.querySelectorAll('link[rel=alternate],link[rel=canonical]')].map(l=>l.getAttribute('href')||'').find(h=>/\/carrera\/\d+\/\d{8}/.test(h));
   const m=enlace&&enlace.match(/\/carrera\/(\d+)\/(\d{8})/);if(!m)continue;
+  const filas=[...t.querySelectorAll('tr')].map(tr=>[...tr.children].map(limpio));
+  const base={id:m[1],fecha:m[2],premio:limpio(d.querySelector('h1'))};
+  const cab=filas.findIndex(f=>f.includes('Caballo'));
+  if(cab>=0&&filas[cab].includes('Cajón')){ // programa: carrera todavía sin correr
+   const k=n=>filas[cab].indexOf(n),titulo=limpio(t),dist=titulo.match(/(\d{3,4})\s*mts/),hora=titulo.match(/Hora\s*(\d{1,2}:\d{2})/);
+   const c=filas.slice(cab+1).filter(f=>f.length===filas[cab].length).map(f=>({num:f[k('Nº')],caballo:f[k('Caballo')],edad:f[k('Edad')],peso:f[k('Kg.')],jin:f[k('Jinete')],prep:f[k('Entrenador')],cajon:f[k('Cajón')],div:0}));
+   if(c.length)prog.push({...base,Distancia:dist?dist[1]:'',Hora:hora?hora[1]:'',c});continue}
   const info={};d.querySelectorAll('td').forEach(td=>{const s=td.querySelector('strong');if(s){const k=limpio(s).replace(':','');if(['Hora','Pista','Distancia','Tiempo'].includes(k))info[k]=limpio(td).slice(limpio(s).length).trim()}});
-  const c=[...t.querySelectorAll('tbody tr')].map(tr=>[...tr.children].map(limpio)).filter(r=>r.length>=10)
+  const c=[...t.querySelectorAll('tbody tr')].map(tr=>[...tr.children].map(limpio)).filter(r=>r.length>=10&&!isNaN(parseInt(r[0])))
    .map(r=>({pos:+r[0],caballo:r[1],peso:r[2],edad:r[3],dist:r[4],mant:r[5],div:parseFloat(r[6].replace(',','.'))||0,prop:r[7],prep:r[8],jin:r[9]}));
-  if(c.length)out.push({id:m[1],fecha:m[2],premio:limpio(d.querySelector('h1')),...info,c})}
- return out}
+  if(c.length)res.push({...base,...info,c})}
+ return {res,prog}}
 const dia=f=>f.slice(6)+'/'+f.slice(4,6)+'/'+f.slice(0,4);
 function pintar(){const R=Object.values(D).sort((a,b)=>b.fecha.localeCompare(a.fecha)||a.id-b.id);if(!R.length){$('res').innerHTML='<div class="c mu">Todavía no hay carreras cargadas.</div>';return}
  const todos=R.flatMap(r=>r.c),n=k=>new Set(todos.map(x=>x[k])).size;
- $('res').innerHTML=`<div class="c"><div class="n"><div><b>${R.length}</b>carreras</div><div><b>${n('caballo')}</b>caballos</div><div><b>${n('jin')}</b>jinetes</div><div><b>${n('prep')}</b>entrenadores</div></div><p class="mu">Del ${dia(R[R.length-1].fecha)} al ${dia(R[0].fecha)}. Caballos con dividendo: ${todos.filter(x=>x.div>0).length} de ${todos.length}.${guarda?'':' Este navegador no ha podido guardarlas.'}</p><button id="del">Borrar todo</button></div>`
- +R.slice(0,6).map(r=>`<div class="c"><h2>${esc(r.premio)}</h2><div class="mu">${dia(r.fecha)} · ${esc(r.Distancia||'')} · pista ${esc(r.Pista||'?')} · ${esc(r.Tiempo||'')}</div><div class="x"><table><tr><th>Puesto</th><th>Caballo</th><th>Divid.</th><th>Jinete</th><th>Entrenador</th><th>Peso</th></tr>${r.c.map(x=>`<tr><td>${x.pos>=93?x.pos+' (no acabó)':x.pos}</td><td>${esc(x.caballo)}</td><td>${x.div||'—'}</td><td>${esc(x.jin)}</td><td>${esc(x.prep)}</td><td>${esc(x.peso)}</td></tr>`).join('')}</table></div></div>`).join('')+(R.length>6?'<p class="mu">Se muestran las 6 más recientes.</p>':'');
- let seguro=false;$('del').onclick=e=>{if(!seguro){seguro=true;e.target.textContent='Pulsa otra vez para borrar';return}D={};try{localStorage.removeItem(K)}catch(x){}$('msg').textContent='';pintar()}}
-$('f').onchange=async e=>{let leidas=0,crudo='';
- for(const f of e.target.files){const t=descodificar(await f.text());crudo=crudo||t;for(const r of leer(t)){D[r.id]=r;leidas++}}
- try{localStorage.setItem(K,JSON.stringify(D));guarda=true}catch(x){guarda=false}
- $('msg').textContent=leidas?`Leídas ${leidas} carreras.`:/<table|<!DOCTYPE/i.test(crudo)?'El archivo tiene páginas, pero ninguna con resultados de carreras.':'El archivo no contiene el código de las páginas, solo texto. Revisa el paso de Base64 del atajo y dímelo.';
- e.target.value='';pintar()};
-pintar();
+ $('res').innerHTML=`<div class="c"><h2>Datos cargados</h2><div class="n"><div><b>${R.length}</b>carreras</div><div><b>${n('caballo')}</b>caballos</div><div><b>${n('jin')}</b>jinetes</div><div><b>${n('prep')}</b>entrenadores</div></div><p class="mu">Del ${dia(R[R.length-1].fecha)} al ${dia(R[0].fecha)}. Caballos con dividendo: ${todos.filter(x=>x.div>0).length} de ${todos.length}.${guarda?'':' Este navegador no ha podido guardarlas.'}</p><button id="del">Borrar todo</button></div>`
+;
+ let seguro=false;$('del').onclick=e=>{if(!seguro){seguro=true;e.target.textContent='Pulsa otra vez para borrar';return}D={};P={};mod=null;val=null;salvar();$('msg').textContent='';todo()}}
+const pc=v=>(100*v).toFixed(v<.1?1:0).replace('.',',')+' %';
+const coma=(v,n=3)=>v.toFixed(n).replace('.',',');
+function modelo(){if(!mod&&Object.keys(D).length)mod=Modelo.entrenar(Object.values(D));return mod}
+// Jornada a pronosticar: la más reciente del programa
+function jornada(){const R=Object.values(P);if(!R.length)return [];const f=R.map(r=>r.fecha).sort().pop();
+ return R.filter(r=>r.fecha===f).sort((a,b)=>(a.Hora||'').localeCompare(b.Hora||'')||a.id-b.id)}
+function pronostico(){const J=jornada();
+ if(!J.length){$('pro').innerHTML=Object.keys(D).length?'<div class="c"><h2>Pronóstico</h2><p class="mu">Para pronosticar una jornada, ejecuta el atajo con su fecha antes de que se corra y carga aquí el archivo.</p></div>':'';return}
+ if(!modelo()){$('pro').innerHTML='<div class="c mu">Carga primero carreras ya corridas.</div>';return}
+ if(J.every(r=>r.q===undefined))J.forEach((r,i)=>r.q=i<5);
+ const prs=J.map(r=>Modelo.pronosticar(mod,r));
+ let html=`<div class="c"><h2>Pronóstico del ${dia(J[0].fecha)}</h2><p class="mu">Sin cuotas, el pronóstico solo usa el historial. Si escribes la cuota a ganador de <b>todos</b> los caballos de una carrera, también tiene en cuenta al público.</p></div>`;
+ J.forEach((r,n)=>{const x=prs[n];
+  html+=`<div class="c"><h2>${n+1}ª · ${esc(r.premio)}</h2><div class="mu">${esc(r.Hora||'')} · ${esc(r.Distancia||'?')} m · ${x?(x.tipo==='mixto'?'historial + cuotas':'solo historial'):'sin datos'}</div><div class="x"><table class="pr"><tr><th>Caballo</th><th>Gana</th><th>2º</th><th>Top 3</th><th>Cuota</th><th>Corre</th></tr>`;
+  const orden=r.c.map((c,i)=>{const k=x?x.lista.indexOf(c):-1;return {c,i,k}}).sort((a,b)=>(a.k<0)-(b.k<0)||(a.k>=0?x.p[b.k]-x.p[a.k]:0));
+  for(const {c,i,k} of orden)html+=`<tr><td>${esc(c.num)} ${esc(c.caballo)}<br><span class="mu">${esc(Modelo.nom(c.jin))}${k>=0&&!x.previas[k]?' · sin historial':''}</span></td>`
+   +(k<0?'<td>—</td><td>—</td><td>—</td>':`<td><b>${pc(x.pos.p1[k])}</b></td><td>${pc(x.pos.p2[k])}</td><td>${pc(x.pos.p1[k]+x.pos.p2[k]+x.pos.p3[k])}</td>`)
+   +`<td><input class="q" inputmode="decimal" data-r="${r.id}" data-i="${i}" value="${c.div||''}" aria-label="Cuota de ${esc(c.caballo)}"></td><td><input type="checkbox" data-r="${r.id}" data-f="${i}" ${c.fuera?'':'checked'} aria-label="Corre ${esc(c.caballo)}"></td></tr>`;
+  html+=`</table></div><label class="chk"><input type="checkbox" data-r="${r.id}" data-q="1" ${r.q?'checked':''}> Entra en la Quíntuple</label></div>`});
+ const sel=J.map((r,n)=>({r,n,x:prs[n]})).filter(o=>o.r.q&&o.x);
+ html+=`<div class="c"><h2>Combinación recomendada</h2><p><label>Presupuesto <select id="pre">${[4,8,16,32,64,128].map(v=>`<option value="${v}" ${v===presupuesto?'selected':''}>${v} €</option>`).join('')}</select></label></p>`;
+ if(sel.length!==5)html+=`<p class="mu">Marca exactamente 5 carreras (hay ${sel.length}).</p>`;
+ else{const c=Modelo.quintuple(sel.map(o=>o.x.p),sel[4].x.lam,presupuesto);
+  if(!c)html+='<p class="mu">Con ese presupuesto no sale ninguna combinación.</p>';
+  else{const nums=(o,l)=>l.map(i=>`${esc(o.x.lista[i].num)} ${esc(o.x.lista[i].caballo)}`).join(', ');
+   html+=sel.slice(0,4).map((o,i)=>`<h3>${o.n+1}ª carrera · ganador</h3><div>${nums(o,c.gan[i])}</div>`).join('')
+   +`<h3>${sel[4].n+1}ª carrera · ganador</h3><div>${nums(sel[4],c.primero)}</div><h3>${sel[4].n+1}ª carrera · segundo</h3><div>${nums(sel[4],c.segundo)}</div>
+   <p><span class="big">${c.coste} €</span> (${c.coste} apuestas de 1 €)<br>Probabilidad estimada de acertar: <b>${c.prob<.001?'menos de 0,1 %':pc(c.prob)}</b></p>
+   <p class="mu">Es una estimación del modelo. Acertar no garantiza recuperar lo jugado: el premio depende de cuántos más acierten.</p>`}}
+ $('pro').innerHTML=html+'</div>';
+ $('pro').querySelectorAll('input,select').forEach(el=>el.onchange=()=>{
+  if(el.id==='pre')presupuesto=+el.value;else{const r=P[el.dataset.r];
+   if(el.dataset.q)r.q=el.checked;else if(el.dataset.f!==undefined)r.c[el.dataset.f].fuera=!el.checked;else r.c[el.dataset.i].div=parseFloat(el.value.replace(',','.'))||0}
+  salvar();const y=scrollY;pronostico();scrollTo(0,y)})}
+function fiabilidad(){
+ if(!Object.keys(D).length){$('val').innerHTML='';return}
+ let html='<div class="c"><h2>¿Es fiable?</h2><p class="mu">Pronostica las últimas jornadas usando solo lo anterior y lo compara con los dividendos del público. Tarda unos segundos.</p><button id="prob">Probar el modelo</button>';
+ if(val===false)html+='<p>Faltan carreras: hacen falta al menos 15 jornadas después del arranque.</p>';
+ if(val){const f=[['publico','Público (dividendos)'],['historial','Modelo sin cuotas'],['mixto','Modelo + cuotas']];
+  const veredicto=t=>{const [a,b]=val[t].mejora;return a>0?'mejora al público':b<0?'es peor que el público':'no se distingue del público'};
+  html+=`<p class="mu">${val.n} carreras, del ${dia(val.desde)} al ${dia(val.hasta)}.</p><div class="x"><table><tr><th></th><th>Acierta ganador</th><th>Error</th><th>Quíntuples</th></tr>${f.map(([t,n])=>`<tr><td>${n}</td><td>${pc(val[t].ac)}</td><td>${coma(val[t].ll)}</td><td>${val[t].q} de ${val.jornadas}</td></tr>`).join('')}</table></div>
+  <p><b>Sin cuotas, el modelo ${veredicto('historial')}.</b><br><b>Con cuotas, ${veredicto('mixto')}.</b></p>
+  <p class="mu">Error: cuanto más bajo, mejor (al azar sería ${coma(val.azar)}). Quíntuples: jornadas acertadas jugando hasta ${val.presupuesto} €. El público se mide con el dividendo final, que no se conoce cuando apuestas.</p>`}
+ $('val').innerHTML=html+'</div>';
+ $('prob').onclick=e=>{e.target.textContent='Calculando…';e.target.disabled=true;setTimeout(()=>{val=Modelo.validar(Object.values(D),presupuesto)||false;if(val)val.presupuesto=presupuesto;fiabilidad()},60)}}
+function todo(){pintar();pronostico();fiabilidad()}
+$('f').onchange=async e=>{let leidas=0,prox=0,crudo='';
+ for(const f of e.target.files){const t=descodificar(await f.text());crudo=crudo||t.slice(0,5000);const {res,prog}=leer(t);
+  for(const r of res){D[r.id]=r;delete P[r.id];leidas++}
+  for(const r of prog){if(D[r.id])continue;const v=P[r.id];if(v){r.q=v.q;r.c.forEach(c=>{const a=v.c.find(z=>z.caballo===c.caballo);if(a){c.div=a.div;c.fuera=a.fuera}})}P[r.id]=r;prox++}}
+ mod=null;val=null;salvar();
+ $('msg').textContent=leidas||prox?[leidas?`Leídas ${leidas} carreras corridas.`:'',prox?`Programa: ${prox} carreras por correr.`:''].join(' '):/<table|<!DOCTYPE/i.test(crudo)?'El archivo tiene páginas, pero ninguna con carreras.':'El archivo no contiene el código de las páginas, solo texto. Revisa el paso de Base64 del atajo y dímelo.';
+ e.target.value='';todo()};
+todo();
 </script>
 </body>
 </html>
