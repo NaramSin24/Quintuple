@@ -49,19 +49,29 @@ table.va{white-space:normal;width:100%}.va td:not(:first-child),.va th:not(:firs
 <body>
 <button id="act" hidden>Hay una versión nueva. Toca para actualizar</button>
 <h1>Quíntuple Plus</h1>
-<p class="mu">Carga el <b>carreras.txt</b> del atajo, sea de carreras ya corridas o del programa de una jornada próxima. Todo se queda en tu teléfono. <b>Versión 3.2.</b></p>
-<input type="file" id="f" multiple accept=".txt,.html,text/plain,text/html"><label class="b" for="f">Elegir archivo</label>
+<p class="mu">Carga el <b>carreras.txt</b> del atajo, sea de carreras ya corridas o del programa de una jornada próxima. Todo se queda en tu teléfono. <b>Versión 4.</b></p>
+<input type="file" id="f" multiple accept=".txt,.html,.json,text/plain,text/html,application/json"><label class="b" for="f">Elegir archivo</label>
 <p id="msg" role="status"></p>
 <div id="pro"></div>
 <div id="val"></div>
 <div id="res"></div>
-<script src="modelo.js?v=32"></script>
+<script src="modelo.js?v=40"></script>
 <script>
-const VERSION=32,K='carreras1',KP='programa1',KB='presupuesto',KM='modelo3';let D={},P={},guarda=true,presupuesto=16,mod=null,val=null,probando=false;const abiertos=new Set();
-try{D=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
+const VERSION=40,K='carreras1',KP='programa1',KB='presupuesto',KM='modelo4';let D={},P={},guarda=true,presupuesto=16,mod=null,val=null,probando=false;const abiertos=new Set();
 try{P=JSON.parse(localStorage.getItem(KP))||{}}catch(e){}
 try{presupuesto=+localStorage.getItem(KB)||16}catch(e){}
-function salvar(){try{localStorage.setItem(K,JSON.stringify(D));guarda=true}catch(x){guarda=false}salvarP()}
+// Las carreras van en IndexedDB, donde caben muchas más que en localStorage
+const bd=()=>new Promise((ok,no)=>{const q=indexedDB.open('quintuple',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+const pide=async(modo,f)=>{const b=await bd();try{return await new Promise((ok,no)=>{const t=b.transaction('kv',modo),q=f(t.objectStore('kv'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})}finally{b.close()}};
+const lee=k=>pide('readonly',s=>s.get(k)),pon=(k,v)=>pide('readwrite',s=>s.put(v,k));
+async function salvar(){try{await pon('carreras',Modelo.empaquetar(Object.values(D)));guarda=true}catch(x){guarda=false}salvarP()}
+const meter=R=>{for(const r of R)D[r.id]=r};
+// Al abrir. Si vienen de una versión anterior, se pasan al almacén nuevo y solo entonces se borra la copia vieja
+async function abrir(){let t=null;try{t=await lee('carreras')}catch(x){}
+ if(t){meter(Modelo.desempaquetar(t)||[]);return}
+ let v=null;try{v=JSON.parse(localStorage.getItem(K))}catch(x){}
+ if(!v)return;meter(Object.values(v).map(Modelo.normal));await salvar();
+ try{const n=Modelo.desempaquetar(await lee('carreras')).length;if(guarda&&n===Object.keys(v).length)localStorage.removeItem(K)}catch(x){}}
 function salvarP(){try{localStorage.setItem(KP,JSON.stringify(P));localStorage.setItem(KB,presupuesto)}catch(x){}}
 const $=i=>document.getElementById(i),limpio=e=>e?e.textContent.replace(/\s+/g,' ').trim():'';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -87,11 +97,12 @@ function leer(texto){const res=[],prog=[];
   if(c.length)res.push({...base,...info,c})}
  return {res,prog}}
 const dia=f=>f.slice(6)+'/'+f.slice(4,6)+'/'+f.slice(0,4);
-function pintar(){const R=Object.values(D).sort((a,b)=>b.fecha.localeCompare(a.fecha)||a.id-b.id);if(!R.length){$('res').innerHTML='<div class="c mu">Todavía no hay carreras cargadas.</div>';return}
- const todos=R.flatMap(r=>r.c),raras=[...new Set(todos.filter(x=>x.dist&&Modelo.cuerpos(x.dist)===null).map(x=>x.dist))],n=k=>new Set(todos.map(x=>x[k])).size;
- $('res').innerHTML=`<div class="c"><h2>Datos cargados</h2><div class="n"><div><b>${R.length}</b>carreras</div><div><b>${n('caballo')}</b>caballos</div><div><b>${n('jin')}</b>jinetes</div><div><b>${n('prep')}</b>entrenadores</div></div><p class="mu">Del ${dia(R[R.length-1].fecha)} al ${dia(R[0].fecha)}. Caballos con dividendo: ${todos.filter(x=>x.div>0).length} de ${todos.length}. Carreras con tiempo: ${R.filter(r=>Modelo.crono(r)).length} de ${R.length}.${raras.length?` Distancias que no entiendo: ${esc(raras.slice(0,6).join(', '))}.`:''}${guarda?'':' Este navegador no ha podido guardarlas.'}</p><button id="del">Borrar todo</button></div>`
-;
- let seguro=false;$('del').onclick=e=>{if(!seguro){seguro=true;e.target.textContent='Pulsa otra vez para borrar';return}D={};P={};mod=null;val=null;salvar();try{localStorage.removeItem(KM)}catch(x){}$('msg').textContent='';todo()}}
+const HIPO={Z:'La Zarzuela',D:'Dos Hermanas',S:'San Sebastián',P:'Pineda',L:'Sanlúcar'};
+function pintar(){const R=Object.values(D).sort((a,b)=>b.f<a.f?-1:b.f>a.f?1:0);if(!R.length){$('res').innerHTML='<div class="c mu">Todavía no hay carreras cargadas.</div>';return}
+ const todos=R.flatMap(r=>r.c),n=(k,f)=>new Set(todos.map(x=>f(x[k]))).size.toLocaleString('es-ES'),por={};for(const r of R)por[r.h]=(por[r.h]||0)+1;
+ $('res').innerHTML=`<div class="c"><h2>Datos cargados</h2><div class="n"><div><b>${R.length.toLocaleString('es-ES')}</b>carreras</div><div><b>${n('cab',Modelo.nomC)}</b>caballos</div><div><b>${n('jin',Modelo.nomP)}</b>jinetes</div><div><b>${n('prep',Modelo.nomP)}</b>entrenadores</div></div><p class="mu">Del ${dia(R[R.length-1].f)} al ${dia(R[0].f)}. ${Object.entries(por).sort((a,b)=>b[1]-a[1]).map(([h,k])=>`${HIPO[h]||'Otros'}: ${k.toLocaleString('es-ES')}`).join('. ')}.${guarda?'':' <b>Este navegador no ha podido guardarlas.</b>'}</p><button id="del">Borrar todo</button></div>`;
+ let seguro=false;$('del').onclick=e=>{if(!seguro){seguro=true;e.target.textContent='Pulsa otra vez para borrar';return}D={};P={};mod=null;val=null;salvar();try{localStorage.removeItem(KM);localStorage.removeItem(K)}catch(x){}$('msg').textContent='';todo()}}
+const jinete=s=>String(s||'').replace(/\([^)]*\)?/g,'').replace(/\s+/g,' ').trim();
 const pc=v=>(100*v).toFixed(v<.0995?1:0).replace('.',',')+' %';
 const coma=(v,n=3)=>v.toFixed(n).replace('.',',');
 // El ajuste tarda unos segundos: se guarda y solo se repite si cambian las carreras
@@ -113,12 +124,12 @@ function pronostico(){const J=jornada();
   setTimeout(()=>{modelo();pronostico()},60);return}
  if(!modelo()){$('pro').innerHTML='<div class="c mu">Carga primero carreras ya corridas.</div>';return}
  if(J.every(r=>r.q===undefined))J.forEach((r,i)=>r.q=i<5);
- const prs=J.map(r=>Modelo.pronosticar(mod,r));
+ const prs=J.map(r=>Modelo.pronosticar(mod,Modelo.normal(r)));
  let html=`<div class="c"><h2>Pronóstico del ${dia(J[0].fecha)}</h2><p class="mu">La <b>nota</b> va de 1 a 99 y no mira las cuotas de hoy: 50 es un caballo medio de su carrera. Toca un caballo para ver de dónde sale; «cuotas anteriores» es lo que la gente confió en él en sus carreras pasadas.</p><p class="mu">Si escribes la cuota a ganador de <b>todos</b> los caballos de una carrera, las probabilidades también tienen en cuenta al público.</p></div>`;
  J.forEach((r,n)=>{const x=prs[n];
   html+=`<div class="c"><h2>${n+1}ª · ${esc(r.premio)}</h2><div class="mu">${esc(r.Hora||'')} · ${esc(r.Distancia||'?')} m · ${x?(x.tipo==='mixto'?'historial + cuotas':'solo historial'):'sin datos'}</div><div class="ho ti"><span>Nota y caballo</span><span>Cuota</span><span>Corre</span></div>`;
-  const orden=r.c.map((c,i)=>{const k=x?x.lista.indexOf(c):-1;return {c,i,k}}).sort((a,b)=>(a.k<0)-(b.k<0)||(a.k>=0?x.p[b.k]-x.p[a.k]:0)),tope=x?Math.max(...x.notas.map(n=>n.nota)):0;
-  for(const {c,i,k} of orden){const id=r.id+'-'+i,ab=k>=0&&abiertos.has(id),nota=k<0?0:x.notas[k].nota,quien=`<b>${esc(c.num)} ${esc(c.caballo)}</b><br><span class="mu">${esc(Modelo.nomJ(c.jin))}${k>=0&&!x.previas[k]?' · sin historial':''}</span>`;
+  const orden=r.c.map((c,i)=>({c,i,k:x?x.ix.indexOf(i):-1})).sort((a,b)=>(a.k<0)-(b.k<0)||(a.k>=0?x.p[b.k]-x.p[a.k]:0)),tope=x?Math.max(...x.notas.map(n=>n.nota)):0;
+  for(const {c,i,k} of orden){const id=r.id+'-'+i,ab=k>=0&&abiertos.has(id),nota=k<0?0:x.notas[k].nota,quien=`<b>${esc(c.num)} ${esc(c.caballo)}</b><br><span class="mu">${esc(jinete(c.jin))}${k>=0&&!x.previas[k]?' · sin historial':''}</span>`;
    html+=`<div class="ho">${k<0?`<div style="padding-left:44px;font-size:14px">${quien}</div>`:`<button class="fi" data-d="${id}" aria-expanded="${ab}"><span class="no${nota===tope?' a':''}" aria-label="Nota ${nota}">${nota}</span><span>${quien}</span></button>`}
     <input class="q" inputmode="decimal" data-r="${r.id}" data-i="${i}" value="${c.div||''}" aria-label="Cuota de ${esc(c.caballo)}"><input type="checkbox" data-r="${r.id}" data-f="${i}" ${c.fuera?'':'checked'} aria-label="Corre ${esc(c.caballo)}">${k<0?'':`<div class="pb"><span>Gana <b>${pc(x.pos.p1[k])}</b></span><span>2º ${pc(x.pos.p2[k])}</span><span>Top 3 ${pc(x.pos.p1[k]+x.pos.p2[k]+x.pos.p3[k])}</span></div>`}</div>`
     +(k<0?'':`<div class="de" id="d${id}" ${ab?'':'hidden'}>${desglose(x.notas[k])}</div>`)}
@@ -128,7 +139,7 @@ function pronostico(){const J=jornada();
  if(sel.length!==5)html+=`<p class="mu">Marca exactamente 5 carreras (hay ${sel.length}).</p>`;
  else{const c=Modelo.quintuple(sel.map(o=>o.x.p),sel[4].x.lam,presupuesto);
   if(!c)html+='<p class="mu">Con ese presupuesto no sale ninguna combinación.</p>';
-  else{const nums=(o,l)=>l.map(i=>`${esc(o.x.lista[i].num)} ${esc(o.x.lista[i].caballo)}`).join(', ');
+  else{const nums=(o,l)=>l.map(i=>`${esc(o.r.c[o.x.ix[i]].num)} ${esc(o.r.c[o.x.ix[i]].caballo)}`).join(', ');
    html+=sel.slice(0,4).map((o,i)=>`<h3>${o.n+1}ª carrera · ganador</h3><div>${nums(o,c.gan[i])}</div>`).join('')
    +`<h3>${sel[4].n+1}ª carrera · ganador</h3><div>${nums(sel[4],c.primero)}</div><h3>${sel[4].n+1}ª carrera · segundo</h3><div>${nums(sel[4],c.segundo)}</div>
    <p><span class="big">${c.coste} €</span> (${c.coste} apuestas de 1 €)<br>Probabilidad estimada de acertar: <b>${c.prob<.001?'menos de 0,1 %':pc(c.prob)}</b></p>
@@ -149,13 +160,13 @@ function dinero(d){if(!d)return '';const m=d.modelo,g=m.cobrado-m.n;
   <p><b>${juicio}</b></p><p class="mu">Sobre el papel, en las mismas ${val.n} carreras y cobrando el dividendo final. De cada 100 € jugados, el hipódromo devuelve unos ${(100*d.pago).toFixed(0)} €.</p>`}
 function fiabilidad(){
  if(!Object.keys(D).length){$('val').innerHTML='';return}
- let html='<div class="c"><h2>¿Es fiable?</h2><p class="mu">Pronostica las últimas jornadas usando solo lo anterior y lo compara con los dividendos del público. Tarda unos segundos.</p><button id="prob">Probar el modelo</button>';
+ let html='<div class="c"><h2>¿Es fiable?</h2><p class="mu">Pronostica las últimas jornadas usando solo lo anterior y lo compara con los dividendos del público. Tarda alrededor de un minuto.</p><button id="prob">Probar el modelo</button>';
  if(val===false)html+='<p>Faltan carreras: hacen falta al menos 15 jornadas después del arranque.</p>';
- if(val){const f=[['publico','Público (dividendos)'],['antes','Versión 2, sin cuotas'],['historial','Versión 3, sin cuotas'],['mixto','Versión 3 + cuotas']];
+ if(val){const f=[['publico','Público (dividendos)'],['historial','Modelo sin cuotas'],['mixto','Modelo + cuotas']];
   const veredicto=([a,b])=>a>0?'mejora al público':b<0?'es peor que el público':'no se distingue del público',sg=v=>Math.abs(v)<5e-4?'0,000':(v<0?'−':'+')+coma(Math.abs(v));
-  html+=`<p class="mu">${val.n} carreras, del ${dia(val.desde)} al ${dia(val.hasta)}.</p><table class="va"><tr><th></th><th>Acierta</th><th>Error</th><th>Quínt.</th></tr>${f.map(([t,n])=>`<tr><td>${n}</td><td>${pc(val[t].ac)}</td><td>${coma(val[t].ll)}</td><td>${val[t].q} de ${val.jornadas}</td></tr>`).join('')}</table>
-  <p><b>La versión 3 ${val.nueva[0]>0?'mejora a la 2':val.nueva[1]<0?'es peor que la 2':'no se distingue de la 2'}.</b><br><b>Sin cuotas, ${veredicto(val.historial.mejora)}.</b><br><b>Con cuotas, ${veredicto(val.mixto.mejora)}.</b></p>
-  <h3>Qué aporta cada novedad</h3><table class="va"><tr><th></th><th>Error si se quita</th><th></th></tr>${val.aporta.map(a=>`<tr><td>${a.n}</td><td>${sg(a.dif)}</td><td>${a.ic[0]>0?'<b>ayuda</b>':a.ic[1]<0?'estorba':'no se nota'}</td></tr>`).join('')}</table>
+  html+=`<p class="mu">${val.n.toLocaleString('es-ES')} carreras, del ${dia(val.desde)} al ${dia(val.hasta)}.</p><table class="va"><tr><th></th><th>Acierta</th><th>Error</th><th>Quínt.</th></tr>${f.map(([t,n])=>`<tr><td>${n}</td><td>${pc(val[t].ac)}</td><td>${coma(val[t].ll)}</td><td>${val[t].q} de ${val.jornadas}</td></tr>`).join('')}</table>
+  <p><b>Sin cuotas, ${veredicto(val.historial.mejora)}.</b><br><b>Con cuotas, ${veredicto(val.mixto.mejora)}.</b></p>
+  <h3>Qué aporta cada grupo</h3><table class="va"><tr><th></th><th>Error si se quita</th><th></th></tr>${val.aporta.map(a=>`<tr><td>${a.n}</td><td>${sg(a.dif)}</td><td>${a.ic[0]>0?'<b>ayuda</b>':a.ic[1]<0?'estorba':'no se nota'}</td></tr>`).join('')}</table>
   ${dinero(val.dinero)}
   <p class="mu">Acierta: veces que su favorito gana. Error: cuanto más bajo, mejor (al azar sería ${coma(val.azar)}). Quínt.: jornadas acertadas jugando hasta ${val.presupuesto} €. El público se mide con el dividendo final, que no se conoce cuando apuestas.</p>`}
  $('val').innerHTML=html+'</div>';
@@ -165,13 +176,16 @@ function fiabilidad(){
   probando=false;fiabilidad()}}
 function todo(){pintar();pronostico();fiabilidad()}
 $('f').onchange=async e=>{let leidas=0,prox=0,crudo='';
- for(const f of e.target.files){const t=descodificar(await f.text());crudo=crudo||t.slice(0,5000);const {res,prog}=leer(t);
-  for(const r of res){D[r.id]=r;delete P[r.id];leidas++}
+ $('msg').textContent='Leyendo…';
+ for(const f of e.target.files){const o=await f.text();
+  if(o.startsWith('{"turf":1')){let R=null;try{R=Modelo.desempaquetar(o)}catch(x){}if(R){meter(R);for(const r of R)delete P[r.id];leidas+=R.length}crudo=crudo||'<table';continue}
+  const t=descodificar(o);crudo=crudo||t.slice(0,5000);const {res,prog}=leer(t);
+  for(const r of res){const n=Modelo.normal(r),v=D[r.id];if(v){n.h=v.h;n.s=v.s||n.s;n.ter=n.ter||v.ter;n.c.forEach(c=>{const a=v.c.find(z=>z.cab===c.cab);if(a)c.caj=c.caj||a.caj})}else if(P[r.id])n.c.forEach(c=>{const a=P[r.id].c.find(z=>z.caballo===c.cab);if(a)c.caj=parseInt(a.cajon)||0});D[r.id]=n;delete P[r.id];leidas++}
   for(const r of prog){if(D[r.id])continue;const v=P[r.id];if(v){r.q=v.q;r.c.forEach(c=>{const a=v.c.find(z=>z.caballo===c.caballo);if(a){c.div=a.div;c.fuera=a.fuera}})}P[r.id]=r;prox++}}
- mod=null;val=null;salvar();
- $('msg').textContent=leidas||prox?[leidas?`Leídas ${leidas} carreras corridas.`:'',prox?`Programa: ${prox} carreras por correr.`:''].join(' '):/<table|<!DOCTYPE/i.test(crudo)?'El archivo tiene páginas, pero ninguna con carreras.':'El archivo no contiene el código de las páginas, solo texto. Revisa el paso de Base64 del atajo y dímelo.';
+ mod=null;val=null;await salvar();
+ $('msg').textContent=leidas||prox?[leidas?`Leídas ${leidas.toLocaleString('es-ES')} carreras corridas.`:'',prox?`Programa: ${prox} carreras por correr.`:''].join(' '):/<table|<!DOCTYPE/i.test(crudo)?'El archivo tiene páginas, pero ninguna con carreras.':'El archivo no contiene el código de las páginas, solo texto. Revisa el paso de Base64 del atajo y dímelo.';
  e.target.value='';todo()};
-todo();
+$('res').innerHTML='<div class="c mu" role="status">Abriendo…</div>';abrir().catch(()=>{}).then(todo);try{navigator.storage.persist()}catch(x){}
 // Aviso de versión nueva
 let mirado=0;
 async function mirar(){if(Date.now()-mirado<6e5)return;mirado=Date.now();
