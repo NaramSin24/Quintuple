@@ -4,6 +4,9 @@ const llano=s=>String(s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u0
 const HIPS=[[/MADRID|ZARZUELA/,'Z'],[/DOS HERMANAS|DOS H\b/,'D'],[/SAN SEBASTIAN|S\.? ?SEB|LASARTE|DONOSTI/,'S'],[/PINEDA|SEVILLA/,'P'],[/SANLUCAR|SANLUC/,'L'],[/VILASECA/,'V'],[/MIJAS/,'M'],[/ANTELA/,'A'],[/SON PARDO|MALLORCA/,'B']];
 const hip=s=>{s=llano(s);const h=HIPS.find(x=>x[0].test(s));return h?h[1]:'?'};M.hip=hip;
 const num=s=>parseFloat(String(s||'').replace(/\.(?=\d{3})/g,'').replace(',','.'))||0;
+const clave=s=>llano(s).replace(/\([^)]*\)?/g,' ').replace(/[^A-Z0-9]+/g,' ').trim();
+// Letras que hay que cambiar para pasar de un nombre a otro («Kalabalsh» y «Kalabash»)
+const parecido=(a,b)=>{let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[b.length]};
 const junta=v=>v.sort((a,b)=>a.x-b.x).map(i=>i.s).join(' ').replace(/\s+/g,' ').trim();
 // Trozos de texto de una página: posición (y desde arriba) y tamaño de letra
 M.trozos=async function(p){const t=await p.getTextContent(),H=p.view[3];return t.items.map(i=>({s:i.str.trim(),x:i.transform[4],y:H-i.transform[5],h:Math.hypot(i.transform[2],i.transform[3]),w:i.width})).filter(i=>i.s)};
@@ -24,6 +27,12 @@ M.programa=function(I,est){
    est:(lat.find(i=>/^[+-]?\d|^\?|^Deb/.test(i.s))||{s:''}).s,op:op.length?op[0].s.toUpperCase():'',ori:L(165,312,-5,5),eds:L(165,222,5,14),h3:H3})});
  const pl=I.find(i=>/^PRON[ÓO]STICO$/i.test(i.s)&&i.y>nums[nums.length-1].y),pr=I.filter(i=>/^\(\d+\)/.test(i.s)&&pl&&Math.abs(i.y-pl.y)<14&&i.x>140).sort((a,b)=>a.y-b.y||a.x-b.x);r.pro=pr.flatMap(i=>[...i.s.matchAll(/\((\d+)\)/g)].map(m=>+m[1]));
  return r.c.length?r:null};
+
+// Página de análisis de otro experto: «Selección: X» y «Alternativas: Y - Z» de cada carrera
+M.analisis=function(I){return I.filter(i=>/^Selecci[oó]n/i.test(i.s)&&i.x<520).map(z=>{
+ const B=I.filter(i=>i.x>z.x-3&&i.x<z.x+(z.y<360&&z.x>400?190:128)&&i.y>z.y-2.5&&i.y<z.y+50).sort((a,b)=>Math.abs(a.y-b.y)<2.5?a.x-b.x:a.y-b.y);let t='';
+ for(const i of B){if(i!==z&&/^Selecci|CARRERA/i.test(i.s))break;if(i.h>z.h+1.5||i.h<z.h-1.5)continue;t+=' '+i.s}
+ const m=t.match(/Selecci[oó]n:?\s*(.*?)\s*(?:Alternativas?:?\s*(.*))?$/i);return m?{sel:m[1].trim(),alt:(m[2]||'').split(/\s+-\s+|\s+[–—]\s+|,\s+|\s+y\s+/).map(x=>x.trim()).filter(Boolean)}:null}).filter(x=>x&&x.sel)};
 
 // ---- Resultados que trae la revista
 const NOM=/^((?:[A-ZÁÉÍÓÚÜÑÇ0-9’'´`.\-&]+(?:\s+|$))+?)(?=(?:Sr\.|Srta\.|Sra\.|Ch\.|[A-ZÁÉÍÓÚÑ]\.|[A-ZÁÉÍÓÚÑ][a-zà-ÿ]))/;
@@ -60,22 +69,26 @@ M.tecnicos=function(I,est){const T=I.find(i=>/\(\d\d-\d\d-\d\d\)/.test(i.s)&&/TE
    r.c.push({pos:/^\d+$/.test(pos.s)?+pos.s:97,cab:junta(nom).replace(/\s*(\(\d+\.?\)\s*)+$/,''),kr:num(cen(cx.kg)),jin:en(cx.kg+9,cx.prep-25),prep:en(cx.prep-25,cx.prop-24),prop:en(cx.prop-24,cx.cu-14),cu:en(cx.cu-14,cx.div-10),div:num(cen(cx.div,9)),val:num(cen(cx.val,8)),caj:+(cen(cx.caj,6).match(/\d+/)||[0])[0],m1000:+cen(cx.m,6)||0,m400:+cen(cx.q,6)||0})}
   return r}).filter(r=>r.c.length)};
 // Lee la revista entera: programas, resultados técnicos y últimas actuaciones. paginas: los trozos de texto de cada una
-M.deTrozos=function(paginas){const est={},prog=[],tec=[],lin=[];
+M.deTrozos=function(paginas){const est={},prog=[],tec=[],lin=[],ana=[];
  for(const I of paginas){const t=I.map(i=>i.s).join(' ');
   if(/ÚLTIMAS ACTUACIONES/i.test(t)&&!/JOCKEY \(EFEC/i.test(t)){lin.push(...M.columnas(I.filter(i=>!/^(ÚLTIMAS ACTUACIONES|A GALOPAR)$/i.test(i.s)&&!/^(ESPAÑA|EXTRANJERO) - \d{4}$/.test(i.s))));continue}
   const v=M.tecnicos(I,est);if(v.length){tec.push(...v);continue}
-  const r=M.programa(I,est);if(r)prog.push(r)}
- return {prog,tec,act:M.actuaciones(lin)}};
+  const r=M.programa(I,est);if(r)prog.push(r);else ana.push(...M.analisis(I))}
+ // la selección del analista se reconoce por el nombre del caballo; sel: 1 elegido, 2 alternativa
+ const todos=prog.flatMap(r=>r.c.map(c=>[clave(c.cab),c,r]));
+ for(const a of ana){const b=n=>{const k=clave(n);if(k.length<3)return null;return (todos.find(x=>x[0]===k)||todos.find(x=>Math.min(k.length,x[0].length)>5&&(x[0].startsWith(k)||k.startsWith(x[0])))||todos.find(x=>k.length>5&&parecido(k,x[0])<=(k.length>8?2:1))||null)},x=b(a.sel);if(x){x[1].sel=1;x[2].ana=1}
+  for(const n of a.alt){const y=b(n);if(y&&!y[1].sel){y[1].sel=2;y[2].ana=1}}}
+ return {prog,tec,act:M.actuaciones(lin),ana}};
 M.leer=async function(datos,pdfjs){const tarea=pdfjs.getDocument({data:datos,verbosity:0}),doc=await tarea.promise,P=[];
  for(let k=1;k<=doc.numPages;k++){const p=await doc.getPage(k);P.push(await M.trozos(p));p.cleanup()}
  tarea.destroy();return M.deTrozos(P)};
 // Pasa el programa de la revista al formato de la app. Cada caballo lleva sus últimas carreras (ant), sacadas de las completas que trae la revista
-const clave=s=>llano(s).replace(/\([^)]*\)?/g,' ').replace(/[^A-Z0-9]+/g,' ').trim(),dia=f=>Date.UTC(+f.slice(0,4),f.slice(4,6)-1,+f.slice(6))/864e5;
+const dia=f=>Date.UTC(+f.slice(0,4),f.slice(4,6)-1,+f.slice(6))/864e5;
 const pista=(h,s)=>h==='Z'&&s==='A'?'F':s;
 M.paraApp=function(o){const por=new Map(),ya=new Set();
  for(const r of [...o.tec,...o.act]){const id=r.f+r.h+r.ref;if(ya.has(id))continue;ya.add(id);const n=r.part||r.c.length,h=r.h==='X'?r.n.split(/[.\-]/)[0].trim():r.h;
   for(const c of r.c){const k=clave(c.cab);if(!por.has(k))por.set(k,[]);por.get(k).push({T:dia(r.f),d:r.d,h,s:pista(r.h,r.s),pos:c.pos,n,kg:c.kr,div:c.div,val:c.val})}}
- return o.prog.filter(r=>r.f).map(r=>({id:'P'+r.f+'-'+r.k,fecha:r.f,n:r.k,premio:r.n.replace(/^PREMIO\s*\(\d+\)\s*/i,'PREMIO ').toUpperCase().trim(),Hora:r.hora,Pista:pista(r.h,r.s),Distancia:r.d?String(r.d):'',hip:r.h,pdf:1,pro:r.pro,
+ return o.prog.filter(r=>r.f).map(r=>({id:'P'+r.f+'-'+r.k,fecha:r.f,n:r.k,premio:r.n.replace(/^PREMIO\s*\(\d+\)\s*/i,'PREMIO ').toUpperCase().trim(),Hora:r.hora,Pista:pista(r.h,r.s),Distancia:r.d?String(r.d):'',hip:r.h,pdf:1,pro:r.pro,ana:r.ana||0,
   c:r.c.map(c=>({num:String(c.num),caballo:c.cab,edad:parseInt(c.eds)||'',sexo:(c.eds.match(/a\.?-?\s*([A-ZÑ]\w*)/)||['',''])[1],padres:c.ori,peso:c.kg===c.kr?String(c.kg):c.kg+'-'+c.kr,jin:c.jin,prep:c.prep,prop:c.prop,cajon:String(c.caj||''),ult:'',div:0,
-   val:c.val,dv:c.dv,op:c.op,est:c.est,ant:(por.get(clave(c.cab))||[]).filter(a=>a.T<dia(r.f)).sort((a,b)=>b.T-a.T)}))}))};
+   val:c.val,dv:c.dv,op:c.op,est:c.est,sel:c.sel||0,ant:(por.get(clave(c.cab))||[]).filter(a=>a.T<dia(r.f)).sort((a,b)=>b.T-a.T)}))}))};
 })(typeof module!=='undefined'?module.exports:(window.Revista={}));
