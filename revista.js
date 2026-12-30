@@ -59,13 +59,16 @@ M.tecnicos=function(I,est){const T=I.find(i=>/\(\d\d-\d\d-\d\d\)/.test(i.s)&&/TE
    const en=(a,b)=>junta(v.filter(i=>i.x>=a&&i.x<b)),cen=(c,d=9)=>(v.find(i=>Math.abs(i.x+i.w/2-c)<d)||{s:''}).s;
    r.c.push({pos:/^\d+$/.test(pos.s)?+pos.s:97,cab:junta(nom).replace(/\s*(\(\d+\.?\)\s*)+$/,''),kr:num(cen(cx.kg)),jin:en(cx.kg+9,cx.prep-25),prep:en(cx.prep-25,cx.prop-24),prop:en(cx.prop-24,cx.cu-14),cu:en(cx.cu-14,cx.div-10),div:num(cen(cx.div,9)),val:num(cen(cx.val,8)),caj:+(cen(cx.caj,6).match(/\d+/)||[0])[0],m1000:+cen(cx.m,6)||0,m400:+cen(cx.q,6)||0})}
   return r}).filter(r=>r.c.length)};
-// Lee la revista entera: programas, resultados técnicos y últimas actuaciones
-M.leer=async function(datos,pdfjs){const doc=await pdfjs.getDocument({data:datos,verbosity:0}).promise,est={},prog=[],tec=[],lin=[];
- for(let k=1;k<=doc.numPages;k++){const p=await doc.getPage(k),I=await M.trozos(p),t=I.map(i=>i.s).join(' ');p.cleanup();
+// Lee la revista entera: programas, resultados técnicos y últimas actuaciones. paginas: los trozos de texto de cada una
+M.deTrozos=function(paginas){const est={},prog=[],tec=[],lin=[];
+ for(const I of paginas){const t=I.map(i=>i.s).join(' ');
   if(/ÚLTIMAS ACTUACIONES/i.test(t)&&!/JOCKEY \(EFEC/i.test(t)){lin.push(...M.columnas(I.filter(i=>!/^(ÚLTIMAS ACTUACIONES|A GALOPAR)$/i.test(i.s)&&!/^(ESPAÑA|EXTRANJERO) - \d{4}$/.test(i.s))));continue}
   const v=M.tecnicos(I,est);if(v.length){tec.push(...v);continue}
   const r=M.programa(I,est);if(r)prog.push(r)}
- if(doc.destroy)doc.destroy();return {prog,tec,act:M.actuaciones(lin)}};
+ return {prog,tec,act:M.actuaciones(lin)}};
+M.leer=async function(datos,pdfjs){const tarea=pdfjs.getDocument({data:datos,verbosity:0}),doc=await tarea.promise,P=[];
+ for(let k=1;k<=doc.numPages;k++){const p=await doc.getPage(k);P.push(await M.trozos(p));p.cleanup()}
+ tarea.destroy();return M.deTrozos(P)};
 // Pasa el programa de la revista al formato de la app. Cada caballo lleva sus últimas carreras (ant), sacadas de las completas que trae la revista
 const clave=s=>llano(s).replace(/\([^)]*\)?/g,' ').replace(/[^A-Z0-9]+/g,' ').trim(),dia=f=>Date.UTC(+f.slice(0,4),f.slice(4,6)-1,+f.slice(6))/864e5;
 const pista=(h,s)=>h==='Z'&&s==='A'?'F':s;

@@ -58,10 +58,10 @@ async function pagina(p,OPS,conocidas,previa){
  r.c=M.map(z=>caballo(z,I,M,corre)).filter(Boolean);return r}
 // Devuelve las carreras del programa. pdfjs: la biblioteca que abre el PDF. conocidas(hip,pista): distancias que se corren allí
 M.leerPrograma=async function(datos,pdfjs,conocidas){
- const doc=await pdfjs.getDocument({data:datos,isOffscreenCanvasSupported:false,isImageDecoderSupported:false,verbosity:0}).promise,out=[];
+ const tarea=pdfjs.getDocument({data:datos,isOffscreenCanvasSupported:false,isImageDecoderSupported:false,verbosity:0}),doc=await tarea.promise,out=[];
  for(let i=1;i<=doc.numPages;i++){const p=await doc.getPage(i),r=await pagina(p,pdfjs.OPS,conocidas,out[out.length-1]);p.cleanup();if(!r)continue;
   const u=out.find(x=>x.id===r.id);if(u)u.c.push(...r.c.filter(c=>!u.c.some(z=>z.num===c.num)));else out.push(r)}
- if(doc.destroy)doc.destroy();
+ tarea.destroy();
  return out};
 Object.assign(M,{cifras,distancia,logo});
 })(typeof module!=='undefined'?module.exports:(window.Programa={}));
