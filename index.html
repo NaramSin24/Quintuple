@@ -51,20 +51,20 @@ table.va{white-space:normal;width:100%}.va td:not(:first-child),.va th:not(:firs
 <body>
 <button id="act" hidden>Hay una versión nueva. Toca para actualizar</button>
 <h1>Quíntuple Plus</h1>
-<p class="mu">Carga el <b>programa en PDF</b> (el de lascarreras.com o la revista A Galopar) o el <b>carreras.txt</b> del atajo con los resultados. Todo se queda en tu teléfono. <b>Versión 4.2.</b></p>
+<p class="mu">Carga el <b>programa en PDF</b> (el de lascarreras.com o la revista A Galopar) o el <b>carreras.txt</b> del atajo con los resultados. Todo se queda en tu teléfono. <b>Versión 4.3.</b></p>
 <input type="file" id="f" multiple accept=".txt,.html,.json,.pdf,text/plain,text/html,application/json,application/pdf"><label class="b" for="f">Elegir archivo</label>
 <p id="msg" role="status"></p>
 <div id="pro"></div>
 <div id="reg"></div>
 <div id="val"></div>
 <div id="res"></div>
-<script src="modelo.js?v=42"></script>
-<script src="programa.js?v=42"></script>
-<script src="revista.js?v=42"></script>
-<script src="registro.js?v=42"></script>
-<script src="premios.js?v=42"></script>
+<script src="modelo.js?v=43"></script>
+<script src="programa.js?v=43"></script>
+<script src="revista.js?v=43"></script>
+<script src="registro.js?v=43"></script>
+<script src="premios.js?v=43"></script>
 <script>
-const VERSION=42,K='carreras1',KP='programa1',KB='presupuesto',KM='modelo4';let D={},P={},guarda=true,presupuesto=16,mod=null,val=null,probando=false,REG=Registro.nuevo(),conRegistro=false,modo='pleno';const abiertos=new Set(),jorAbiertas=new Set(),avisos={};
+const VERSION=43,K='carreras1',KP='programa1',KB='presupuesto',KM='modelo4';let D={},P={},guarda=true,presupuesto=16,mod=null,val=null,probando=false,REG=Registro.nuevo(),conRegistro=false,modo='pleno';const abiertos=new Set(),jorAbiertas=new Set(),avisos={};
 try{P=JSON.parse(localStorage.getItem(KP))||{}}catch(e){}
 try{presupuesto=+localStorage.getItem(KB)||16;modo=localStorage.getItem('modoQ')==='algo'?'algo':'pleno'}catch(e){}
 // Las carreras van en IndexedDB, donde caben muchas más que en localStorage

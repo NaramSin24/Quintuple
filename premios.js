@@ -7,7 +7,7 @@ P.leer=function(t){
  const d=t.match(/d[ií]a\s+(\d{1,2})\s+de\s+([a-z]+)\s+de\s+(\d{4})/i),m=d&&MES.indexOf(d[2].toLowerCase());if(!d||m<0)return null;
  const r=t.match(/([\d.]+,\d{2})\s*\.\s*-\s*euros/i)||t.match(/recaudaci[^0-9]{0,80}([\d.]+,\d{2})/i);
  const u=[1,2,3,4].map(k=>{const f=t.match(new RegExp(k+'\\s*ª\\s*\\(\\s*[45]\\s*Caballos[^)]*\\)\\s*(\\d[\\d.]*)\\s+(BOTE|PLUSBOTE|[\\d.]+,\\d{2})'));
-  return f?[+f[1].replace(/\./g,''),/BOTE/.test(f[2])?null:num(f[2])]:null});
+  if(!f)return null;const n=+f[1].replace(/\./g,'');return [n,/BOTE/.test(f[2])?(n?0:null):num(f[2])]}); // con acertantes y «bote»: no se pagó
  if(u.every(x=>!x))return null;
  return {f:d[3]+String(m+1).padStart(2,'0')+d[1].padStart(2,'0'),rec:r?num(r[1]):0,u}};
 // El texto del PDF, línea a línea
