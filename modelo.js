@@ -232,9 +232,29 @@ M.posiciones=function(p,l){
  return {p1:p,p2,p3,par}};
 
 // Mejor combinación: ganadores de las carreras 1-5 y 2º de la 5ª, con un máximo de apuestas de 1 €
-M.quintuple=function(ps,lam,max){
+// Cuatro ganadores o más, con h la probabilidad de cubrir al ganador en cada una de las cinco
+const cuatro=h=>{const todos=h.reduce((a,b)=>a*b,1);return todos+h.reduce((s,x,j)=>s+(1-x)*h.reduce((a,y,i)=>i===j?a:a*y,1),0)};
+function algo(ps,ord,ac,max){
+ const o=ord[4],n=o.length;let s=0;const a5=o.map(i=>s+=ps[4][i]);let best=null;
+ // de segundo basta un caballo que no esté entre los ganadores (dos si están todos)
+ (function f(r,coste,ks){
+  if(r===4){for(let a=1;a<=n;a++){const c=coste*(a<n?a:2*n-2);if(c>max)continue;const v=cuatro([...ks.map((k,i)=>ac[i][k-1]),a5[a-1]]);
+     if(!best||v>best.v+1e-12||(v>best.v-1e-12&&c<best.coste))best={v,coste:c,ks,a}}return}
+  for(let k=1;k<=ac[r].length&&coste*k<=max;k++)f(r+1,coste*k,[...ks,k])})(0,1,[]);
+ if(!best)return null;
+ const a=best.a;return {coste:best.coste,gan:best.ks.map((k,r)=>ord[r].slice(0,k)),primero:o.slice(0,a),segundo:a<n?[o[a]]:o.slice(0,2),prob:0}}
+// Probabilidad de cada premio con una combinación: pleno, los 5 ganadores y 4 o más
+M.premios=function(ps,lam,c){
+ const par=M.posiciones(ps[4],lam).par,sum=(p,l)=>l.reduce((s,i)=>s+p[i],0),h=c.gan.map((l,r)=>sum(ps[r],l));
+ const H=h.reduce((a,b)=>a*b,1);let pl=0;for(const i of c.primero)for(const j of c.segundo)if(i!==j)pl+=par[i][j];
+ const h5=sum(ps[4],c.primero.filter(i=>c.segundo.some(j=>j!==i)));
+ return {pleno:H*pl,cinco:H*h5,cuatro:cuatro([...h,h5])}};
+
+// modo 'algo': en vez del pleno, lo más probable es cobrar algún premio (acertar 4 ganadores o más)
+M.quintuple=function(ps,lam,max,modo){
  const ord=ps.map(p=>p.map((v,i)=>i).sort((i,j)=>p[j]-p[i])),par=M.posiciones(ps[4],lam).par;
  const ac=ps.slice(0,4).map((p,r)=>{let s=0;return ord[r].map(i=>s+=p[i])});
+ if(modo==='algo')return algo(ps,ord,ac,max);
  const q=[];const o=ord[4];
  for(let a=1;a<=o.length;a++)for(let b=1;b<=o.length;b++){const n=a*b-Math.min(a,b);if(!n||n>max)continue;
   let s=0;for(const i of o.slice(0,a))for(const j of o.slice(0,b))if(i!==j)s+=par[i][j];q.push({a,b,n,s})}
